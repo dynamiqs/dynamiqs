@@ -61,7 +61,7 @@ dev = [
     "black",  # needed by mkdocstrings to format function signatures
     "flit",
     "optax",  # for gradient descent tutorials
-    "ty",
+    "ty>=0.0.114",
 ]
 
 [tool.ruff]
@@ -120,7 +120,7 @@ division-by-zero = "error"
 possibly-unresolved-reference = "error"
 unused-ignore-comment = "error"
 # equinox modules are frozen, so narrowing a field type in a subclass is sound
-invalid-mutable-override = "ignore"
+incompatible-mutable-override = "ignore"
 
 # === taskipy tasks definition ===
 
