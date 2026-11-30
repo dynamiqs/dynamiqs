@@ -587,6 +587,15 @@ class Event(_DEMethod):
           precision, see for example the
           [optimistix library Newton root finder](https://docs.kidger.site/optimistix/api/root_find/#optimistix.Newton).
 
+    Warning: Small `dtmax` in single precision
+        Each step of the no-click evolution reduces the norm of the state by a relative
+        amount of order $\gamma\,\Delta t$, with $\gamma$ the click rate and $\Delta t$
+        the step size, at most `dtmax`. In single precision, this reduction is lost to
+        round-off unless it is well above the `float32` resolution of about $10^{-7}$:
+        clicks are otherwise sampled at a wrong rate, or not at all, and no error is
+        raised. For such a small click rate, use a larger `dtmax` or switch to
+        double-precision with [`dq.set_precision('double')`][dynamiqs.set_precision].
+
     Warning: Click statistics with smart sampling
         With `smart_sampling=True`, every saved trajectory has at least one click, so
         the statistics of `result.states`, `result.expects`, `result.clicktimes` and
