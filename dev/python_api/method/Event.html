@@ -7395,6 +7395,17 @@ which results in imprecise click times. You can either:</p>
 </details>  
 
 <details class="warning"  open >
+  <summary>Small <code>dtmax</code> in single precision</summary>
+  <p>Each step of the no-click evolution reduces the norm of the state by a relative
+amount of order <span class="arithmatex">\(\gamma\,\Delta t\)</span>, with <span class="arithmatex">\(\gamma\)</span> the click rate and <span class="arithmatex">\(\Delta t\)</span>
+the step size, at most <code>dtmax</code>. In single precision, this reduction is lost to
+round-off unless it is well above the <code>float32</code> resolution of about <span class="arithmatex">\(10^{-7}\)</span>:
+clicks are otherwise sampled at a wrong rate, or not at all, and no error is
+raised. For such a small click rate, use a larger <code>dtmax</code> or switch to
+double-precision with <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_precision&lt;/span&gt;" href="../utils/global_settings/set_precision.html#dynamiqs.utils.global_settings.set_precision"><code>dq.set_precision('double')</code></a>.</p>
+</details>  
+
+<details class="warning"  open >
   <summary>Click statistics with smart sampling</summary>
   <p>With <code>smart_sampling=True</code>, every saved trajectory has at least one click, so
 the statistics of <code>result.states</code>, <code>result.expects</code>, <code>result.clicktimes</code> and
