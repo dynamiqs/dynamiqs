@@ -16,6 +16,7 @@ from ...method import Rouchon1, _DEFixedStep
 from ...qarrays.qarray import QArray
 from ...qarrays.utils import stack
 from ...result import DiffusiveSolveSaved, JumpSolveSaved, Result, SolveSaved
+from ...time_qarray import ConstantTimeQArray, TimeQArray, _unclipped
 from ...utils.general import dag, expect
 from ...utils.operators import eye_like
 from .abstract_integrator import StochasticBaseIntegrator
@@ -27,7 +28,7 @@ from .interfaces import (
     JSSEInterface,
     SolveInterface,
 )
-from .rouchon_integrator import RouchonPropertiesMixin, cholesky_normalize
+from .rouchon_integrator import RouchonPropertiesMixin, cholesky_factor_normalize
 from .save_mixin import SolveSaveMixin
 
 # Equinox needs a number of checkpoints for a loop whose number of steps is unknown at
@@ -96,15 +97,20 @@ class StochasticSolveFixedStepIntegrator(
         # define initial SDE state
         pass
 
+    def step_kwargs(self) -> dict[str, Array]:
+        # extra keyword arguments of `forward` that are the same at every step
+        return {}
+
     def integrate(self, y: SDEState, n: Array, nend: Array) -> tuple[SDEState, Array]:
         # integrate the SDE from step index n to nend
+        kwargs = self.step_kwargs()
 
         def body(carry):  # noqa: ANN001, ANN202
             y, n = carry
             # the noise of a step only depends on its index, so that the trajectory
             # does not depend on `tsave`
             dX = self.sample_rv(jax.random.fold_in(self.key, n))
-            return self.forward(self.t0 + n * self.dt, y, dX), n + 1
+            return self.forward(self.t0 + n * self.dt, y, dX, **kwargs), n + 1
 
         # The number of steps depends on `tsave`, which is traced, so the loop kind
         # sets which autodiff mode is supported.
@@ -416,12 +422,14 @@ class DSSESolveEulerMayuramaIntegrator(DSSEFixedStepIntegrator):
         return DiffusiveState(psi + dpsi, y.Y + dY)
 
 
-def cholesky_normalize_ket(S: QArray, psi: QArray) -> jax.Array:
-    # See comment of `cholesky_normalize()`.
+def _unclipped_constants(*operators: TimeQArray) -> bool:
+    return all(isinstance(x, ConstantTimeQArray) and _unclipped(x) for x in operators)
+
+
+def cholesky_normalize_ket(T: Array, psi: QArray) -> Array:
+    # See comment of `cholesky_normalize()`, T is the lower triangular factor of S.
     # For a ket we compute ~M @ psi = M @ T^{†(-1)} @ psi, so we directly replace psi by
     # T^{†(-1)} @ psi.
-
-    T = jnp.linalg.cholesky(S.to_jax())  # T lower triangular
 
     _psi = psi.to_jax()[:, 0]  # (n, 1) -> (n,)
     # solve T^† @ x = psi => x = T^{†(-1)} @ psi
@@ -439,7 +447,21 @@ class DSSESolveRouchon1Integrator(RouchonPropertiesMixin, DSSEFixedStepIntegrato
     def identity(self) -> QArray:
         return eye_like(self.H(0))
 
-    def forward(self, t: RealScalarLike, y: SDEState, dX: Array) -> SDEState:
+    def cholesky_factor(self, M0: QArray, L: list[QArray]) -> Array:
+        S = M0.dag() @ M0 + sum([_L.dag() @ _L for _L in L]) * self.dt
+        return jnp.linalg.cholesky(S.to_jax())
+
+    def step_kwargs(self) -> dict[str, Array]:
+        # S only depends on time through H and L, so its factor is computed once
+        if not (self.method.normalize and _unclipped_constants(self.H, *self.Ls)):
+            return {}
+        L, H = self.L(self.t0), self.H(self.t0)
+        M0 = self.identity - (1j * H + 0.5 * sum(_L.dag() @ _L for _L in L)) * self.dt
+        return {'T': self.cholesky_factor(M0, L)}
+
+    def forward(
+        self, t: RealScalarLike, y: SDEState, dX: Array, T: Array | None = None
+    ) -> SDEState:
         psi = y.state
         dW = dX
         L, H = self.L(t + self.dt / 2), self.H(t + self.dt / 2)
@@ -460,9 +482,10 @@ class DSSESolveRouchon1Integrator(RouchonPropertiesMixin, DSSEFixedStepIntegrato
                 - (1j * H + 0.5 * sum(_L.dag() @ _L for _L in L)) * self.dt
             )
             M_dY = M0 + sum([_dY * _L for _dY, _L in zip(dY, L, strict=True)])
-            S = M0.dag() @ M0 + sum([_L.dag() @ _L for _L in L]) * self.dt
 
-            psi = cholesky_normalize_ket(S, psi)
+            if T is None:
+                T = self.cholesky_factor(M0, L)
+            psi = cholesky_normalize_ket(T, psi)
             psi = (M_dY @ psi).unit()
 
         else:
@@ -550,7 +573,22 @@ class DSMESolveRouchon1Integrator(
     def identity(self) -> QArray:
         return eye_like(self.H(0))
 
-    def forward(self, t: RealScalarLike, y: SDEState, dX: Array) -> SDEState:
+    def cholesky_factor(self, M0: QArray, L: list[QArray]) -> Array:
+        Ms_lindblad = [jnp.sqrt(self.dt) * _L for _L in L]
+        S = M0.dag() @ M0 + sum([_M.dag() @ _M for _M in Ms_lindblad])
+        return jnp.linalg.cholesky(S.to_jax())
+
+    def step_kwargs(self) -> dict[str, Array]:
+        # S only depends on time through H and L, so its factor is computed once
+        if not (self.method.normalize and _unclipped_constants(self.H, *self.Ls)):
+            return {}
+        L, H = self.L(self.t0), self.H(self.t0)
+        M0 = self.identity - (1j * H + 0.5 * sum(_L.dag() @ _L for _L in L)) * self.dt
+        return {'T': self.cholesky_factor(M0, L)}
+
+    def forward(
+        self, t: RealScalarLike, y: SDEState, dX: Array, T: Array | None = None
+    ) -> SDEState:
         # The Rouchon update for a single loss channel is:
         #   rho_{k+1} = M_dY @ rho_k @ M_dY^\dag + M1 @ rho_k @ M1d / Tr[...]
         #   dY_{k+1} = sqrt(eta) Tr[(L+Ld) @ rho_k)] dt + dW
@@ -578,9 +616,9 @@ class DSMESolveRouchon1Integrator(
         # === state rho
         M0 = self.identity - (1j * H + 0.5 * sum(_L.dag() @ _L for _L in L)) * self.dt
         if self.method.normalize:
-            Ms_lindblad = [jnp.sqrt(self.dt) * _L for _L in L]
-            S = M0.dag() @ M0 + sum([_M.dag() @ _M for _M in Ms_lindblad])
-            rho = cholesky_normalize(S, rho)
+            if T is None:
+                T = self.cholesky_factor(M0, L)
+            rho = cholesky_factor_normalize(T, rho)
 
         M_dY = M0 + sum(
             [
