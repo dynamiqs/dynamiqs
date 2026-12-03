@@ -1,7 +1,10 @@
+import jax
+import jax.numpy as jnp
 import jax.tree_util as jtu
 import optimistix as optx
 import pytest
 
+import dynamiqs as dq
 from dynamiqs.method import EulerJump, Event, Rouchon2
 
 from ..order import TEST_INSTANT, TEST_LONG
@@ -60,3 +63,32 @@ def test_event_unsupported_noclick_method():
     # an adaptive `Rouchon2` must not be reported as a fixed step size method
     with pytest.raises(TypeError, match='but has type `Rouchon2`'):
         Event(noclick_method=Rouchon2(), dtmax=1e-2)
+
+
+@pytest.mark.run(order=TEST_INSTANT)
+@pytest.mark.parametrize('smart_sampling', [False, True])
+def test_event_final_state_normalized(smart_sampling):
+    a = dq.destroy(6)
+    H = 0.5 * (a + a.dag())
+    psi0 = dq.basis(6, 0)
+    tsave = jnp.linspace(0.0, 2.0, 2)
+    keys = jax.random.split(jax.random.key(42), 8)
+    n_op = a.dag() @ a
+
+    res = dq.jssesolve(
+        H,
+        [a],
+        psi0,
+        tsave,
+        keys=keys,
+        exp_ops=[n_op],
+        method=_event(smart_sampling),
+        save_states=False,
+    )
+    assert res.states is not None
+    assert res.expects is not None
+    norms = res.final_state.norm()
+    assert jnp.allclose(norms, 1.0, atol=1e-5)
+    assert jnp.allclose(res.states.norm(), 1.0, atol=1e-5)
+    n_final = dq.expect(n_op, res.final_state).real
+    assert jnp.allclose(n_final, res.expects[:, 0, -1].real, atol=1e-4)
