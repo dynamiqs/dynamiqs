@@ -536,6 +536,11 @@ class MESolveDiffraxIntegrator(
             y = unvectorize(y)
         return super().save(t, y)
 
+    def postprocess_saved(self, saved: SolveSaved, ylast: PyTree) -> SolveSaved:
+        if self.options.vectorized:
+            ylast = unvectorize(ylast)
+        return super().postprocess_saved(saved, ylast)
+
 
 mesolve_euler_integrator_constructor = partial(
     MESolveDiffraxIntegrator,
