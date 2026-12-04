@@ -16,7 +16,6 @@ from ...method import Rouchon1, _DEFixedStep
 from ...qarrays.qarray import QArray
 from ...qarrays.utils import stack
 from ...result import DiffusiveSolveSaved, JumpSolveSaved, Result, SolveSaved
-from ...time_qarray import ConstantTimeQArray, TimeQArray, _unclipped
 from ...utils.general import dag, expect
 from ...utils.operators import eye_like
 from .abstract_integrator import StochasticBaseIntegrator
@@ -86,10 +85,17 @@ class StochasticSolveFixedStepIntegrator(
         # sample the random variable driving a single step
         pass
 
+    def operators(self, t: RealScalarLike) -> PyTree:  # noqa: ARG002
+        # operators of the step starting at time t that only depend on H and the jump
+        # operators, they are built once per solve when these are constant
+        return None
+
     @abstractmethod
-    def forward(self, t: RealScalarLike, y: SDEState, dX: Array) -> SDEState:
-        # return SDE state y_{t+dt} from a random variable sample dX and the current
-        # state y_t
+    def forward(
+        self, t: RealScalarLike, y: SDEState, dX: Array, operators: PyTree
+    ) -> SDEState:
+        # return SDE state y_{t+dt} from a random variable sample dX, the current
+        # state y_t and the output of `operators()`
         pass
 
     @abstractmethod
@@ -97,20 +103,20 @@ class StochasticSolveFixedStepIntegrator(
         # define initial SDE state
         pass
 
-    def step_kwargs(self) -> dict[str, Array]:
-        # extra keyword arguments of `forward` that are the same at every step
-        return {}
-
-    def integrate(self, y: SDEState, n: Array, nend: Array) -> tuple[SDEState, Array]:
-        # integrate the SDE from step index n to nend
-        kwargs = self.step_kwargs()
+    def integrate(
+        self, y: SDEState, n: Array, nend: Array, operators: PyTree | None
+    ) -> tuple[SDEState, Array]:
+        # integrate the SDE from step index n to nend, `operators` is None when H or
+        # the jump operators depend on time
 
         def body(carry):  # noqa: ANN001, ANN202
             y, n = carry
+            t = self.t0 + n * self.dt
             # the noise of a step only depends on its index, so that the trajectory
             # does not depend on `tsave`
             dX = self.sample_rv(jax.random.fold_in(self.key, n))
-            return self.forward(self.t0 + n * self.dt, y, dX, **kwargs), n + 1
+            ops = self.operators(t) if operators is None else operators
+            return self.forward(t, y, dX, ops), n + 1
 
         # The number of steps depends on `tsave`, which is traced, so the loop kind
         # sets which autodiff mode is supported.
@@ -150,10 +156,13 @@ class StochasticSolveFixedStepIntegrator(
         y0 = self.sde_y0()
         saved0 = self.save(self.ts[0], y0)
 
+        # === build the operators before the time loop if they are constant
+        operators = self.operators(self.t0) if self.constant else None
+
         # === integrate the SSE/SME for each save interval
         def outer_step(carry, x):  # noqa: ANN001, ANN202
             t, nend = x
-            y, n = self.integrate(*carry, nend)
+            y, n = self.integrate(*carry, nend, operators)
             return (y, n), self.save(t, y)
 
         xs = (self.ts[1:], save_steps[1:])
@@ -221,7 +230,13 @@ def _safe_divide(x: ArrayLike, y: ArrayLike) -> ArrayLike:
 
 
 class JSSESolveEulerJumpIntegrator(JSSESolveFixedStepIntegrator):
-    def forward(self, t: RealScalarLike, y: SDEState, dX: Array) -> SDEState:
+    def forward(
+        self,
+        t: RealScalarLike,
+        y: SDEState,
+        dX: Array,
+        operators: PyTree,  # noqa: ARG002
+    ) -> SDEState:
         psi = y.state
         L, H = self.L(t), self.H(t)
         L = stack(L)  # todo: remove stack
@@ -270,7 +285,13 @@ class JSMESolveFixedStepIntegrator(JumpSolveFixedStepIntegrator, JSMEInterface):
 
 
 class JSMESolveEulerJumpIntegrator(JSMESolveFixedStepIntegrator):
-    def forward(self, t: RealScalarLike, y: SDEState, dX: Array) -> SDEState:
+    def forward(
+        self,
+        t: RealScalarLike,
+        y: SDEState,
+        dX: Array,
+        operators: PyTree,  # noqa: ARG002
+    ) -> SDEState:
         # The jump SME for a single detector is:
         #   drho = Lcal(rho) dt
         #        + (Ccal(rho) / Tr[Ccal(rho)] - rho) (dN - Tr[Ccal(rho)] dt)
@@ -383,7 +404,13 @@ class DSSEFixedStepIntegrator(DiffusiveSolveFixedStepIntegrator, DSSEInterface):
 class DSSESolveEulerMayuramaIntegrator(DSSEFixedStepIntegrator):
     """Integrator solving the diffusive SSE with the Euler-Mayurama method."""
 
-    def forward(self, t: RealScalarLike, y: SDEState, dX: Array) -> SDEState:
+    def forward(
+        self,
+        t: RealScalarLike,
+        y: SDEState,
+        dX: Array,
+        operators: PyTree,  # noqa: ARG002
+    ) -> SDEState:
         psi = y.state
         dW = dX
         L, H = self.L(t), self.H(t)
@@ -422,10 +449,6 @@ class DSSESolveEulerMayuramaIntegrator(DSSEFixedStepIntegrator):
         return DiffusiveState(psi + dpsi, y.Y + dY)
 
 
-def _unclipped_constants(*operators: TimeQArray) -> bool:
-    return all(isinstance(x, ConstantTimeQArray) and _unclipped(x) for x in operators)
-
-
 def cholesky_normalize_ket(T: Array, psi: QArray) -> Array:
     # See comment of `cholesky_normalize()`, T is the lower triangular factor of S.
     # For a ket we compute ~M @ psi = M @ T^{†(-1)} @ psi, so we directly replace psi by
@@ -438,33 +461,42 @@ def cholesky_normalize_ket(T: Array, psi: QArray) -> Array:
     )[:, None]  # (n,) -> (n, 1)
 
 
+def rouchon1_kraus(
+    H: QArray, L: list[QArray], dt: float, normalize: bool
+) -> tuple[QArray, Array | None]:
+    # No-jump Kraus operator M0 = I - (iH + 0.5 Σ L† @ L) dt and, if the scheme is
+    # normalized, lower triangular Cholesky factor T of S = M0† @ M0 + Σ L† @ L dt
+    # (see comment of `cholesky_normalize()`).
+    LdL = sum(_L.dag() @ _L for _L in L)
+    M0 = eye_like(H) - (1j * H + 0.5 * LdL) * dt
+    if not normalize:
+        return M0, None
+    S = M0.dag() @ M0 + LdL * dt
+    return M0, jnp.linalg.cholesky(S.to_jax())
+
+
 class DSSESolveRouchon1Integrator(RouchonPropertiesMixin, DSSEFixedStepIntegrator):
     """Integrator solving the diffusive SSE with the Rouchon1 method."""
 
     method: Rouchon1
 
-    @property
-    def identity(self) -> QArray:
-        return eye_like(self.H(0))
-
-    def cholesky_factor(self, M0: QArray, L: list[QArray]) -> Array:
-        S = M0.dag() @ M0 + sum([_L.dag() @ _L for _L in L]) * self.dt
-        return jnp.linalg.cholesky(S.to_jax())
-
-    def step_kwargs(self) -> dict[str, Array]:
-        # S only depends on time through H and L, so its factor is computed once
-        if not (self.method.normalize and _unclipped_constants(self.H, *self.Ls)):
-            return {}
-        L, H = self.L(self.t0), self.H(self.t0)
-        M0 = self.identity - (1j * H + 0.5 * sum(_L.dag() @ _L for _L in L)) * self.dt
-        return {'T': self.cholesky_factor(M0, L)}
+    def operators(self, t: RealScalarLike) -> PyTree:
+        # H and L at the middle of the step, with M0 and T if the scheme is normalized
+        L, H = self.L(t + self.dt / 2), self.H(t + self.dt / 2)
+        if not self.method.normalize:
+            return H, L, None, None
+        return H, L, *rouchon1_kraus(H, L, self.dt, normalize=True)
 
     def forward(
-        self, t: RealScalarLike, y: SDEState, dX: Array, T: Array | None = None
+        self,
+        t: RealScalarLike,  # noqa: ARG002
+        y: SDEState,
+        dX: Array,
+        operators: PyTree,
     ) -> SDEState:
         psi = y.state
         dW = dX
-        L, H = self.L(t + self.dt / 2), self.H(t + self.dt / 2)
+        H, L, M0, T = operators
 
         # === measurement Y
         # dY = <L+Ld> dt + dW
@@ -477,14 +509,7 @@ class DSSESolveRouchon1Integrator(RouchonPropertiesMixin, DSSEFixedStepIntegrato
         dY = exp * self.dt + dW
 
         if self.method.normalize:
-            M0 = (
-                self.identity
-                - (1j * H + 0.5 * sum(_L.dag() @ _L for _L in L)) * self.dt
-            )
             M_dY = M0 + sum([_dY * _L for _dY, _L in zip(dY, L, strict=True)])
-
-            if T is None:
-                T = self.cholesky_factor(M0, L)
             psi = cholesky_normalize_ket(T, psi)
             psi = (M_dY @ psi).unit()
 
@@ -525,7 +550,13 @@ class DSMEFixedStepIntegrator(DiffusiveSolveFixedStepIntegrator, DSMEInterface):
 class DSMESolveEulerMayuramaIntegrator(DSMEFixedStepIntegrator):
     """Integrator solving the diffusive SME with the Euler-Mayurama method."""
 
-    def forward(self, t: RealScalarLike, y: SDEState, dX: Array) -> SDEState:
+    def forward(
+        self,
+        t: RealScalarLike,
+        y: SDEState,
+        dX: Array,
+        operators: PyTree,  # noqa: ARG002
+    ) -> SDEState:
         # The diffusive SME for a single detector is:
         #   drho = Lcal(rho)     dt + (Ccal(rho) - Tr[Ccal(rho)] rho) dW
         #   dY   = Tr[Ccal(rho)] dt + dW
@@ -569,25 +600,17 @@ class DSMESolveRouchon1Integrator(
 
     method: Rouchon1
 
-    @property
-    def identity(self) -> QArray:
-        return eye_like(self.H(0))
-
-    def cholesky_factor(self, M0: QArray, L: list[QArray]) -> Array:
-        Ms_lindblad = [jnp.sqrt(self.dt) * _L for _L in L]
-        S = M0.dag() @ M0 + sum([_M.dag() @ _M for _M in Ms_lindblad])
-        return jnp.linalg.cholesky(S.to_jax())
-
-    def step_kwargs(self) -> dict[str, Array]:
-        # S only depends on time through H and L, so its factor is computed once
-        if not (self.method.normalize and _unclipped_constants(self.H, *self.Ls)):
-            return {}
-        L, H = self.L(self.t0), self.H(self.t0)
-        M0 = self.identity - (1j * H + 0.5 * sum(_L.dag() @ _L for _L in L)) * self.dt
-        return {'T': self.cholesky_factor(M0, L)}
+    def operators(self, t: RealScalarLike) -> PyTree:
+        # L at the middle of the step, M0 and T (None if the scheme is not normalized)
+        L, H = self.L(t + self.dt / 2), self.H(t + self.dt / 2)
+        return L, *rouchon1_kraus(H, L, self.dt, self.method.normalize)
 
     def forward(
-        self, t: RealScalarLike, y: SDEState, dX: Array, T: Array | None = None
+        self,
+        t: RealScalarLike,  # noqa: ARG002
+        y: SDEState,
+        dX: Array,
+        operators: PyTree,
     ) -> SDEState:
         # The Rouchon update for a single loss channel is:
         #   rho_{k+1} = M_dY @ rho_k @ M_dY^\dag + M1 @ rho_k @ M1d / Tr[...]
@@ -601,12 +624,8 @@ class DSMESolveRouchon1Integrator(
 
         rho = y.state
         dW = dX
-        Lc, Lm, L, H = (
-            self.Lc(t + self.dt / 2),
-            self.Lm(t + self.dt / 2),
-            self.L(t + self.dt / 2),
-            self.H(t + self.dt / 2),
-        )
+        L, M0, T = operators
+        Lc, Lm = L[: len(self.Lcs)], L[len(self.Lcs) :]
 
         # === measurement Y
         # dY_{k+1} = sqrt(eta) Tr[(L+Ld) @ rho_k)] dt + dW
@@ -614,10 +633,7 @@ class DSMESolveRouchon1Integrator(
         dY = jnp.sqrt(self.etas) * trace * self.dt + dW  # (nLm,)
 
         # === state rho
-        M0 = self.identity - (1j * H + 0.5 * sum(_L.dag() @ _L for _L in L)) * self.dt
         if self.method.normalize:
-            if T is None:
-                T = self.cholesky_factor(M0, L)
             rho = cholesky_factor_normalize(T, rho)
 
         M_dY = M0 + sum(
