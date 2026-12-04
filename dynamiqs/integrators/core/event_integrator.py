@@ -216,7 +216,7 @@ class JSSESolveEventIntegrator(
         )
 
         # === return result
-        saved = self.postprocess_saved(yend.saved, yend.psi[None, ...])
+        saved = self.postprocess_saved(yend.saved, yend.psi.unit()[None, ...])
         return JumpSolveSaved(saved.ysave, saved.extra, saved.Esave, yend.clicktimes)
 
 
