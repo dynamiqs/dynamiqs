@@ -116,6 +116,16 @@ EQX_ON_ERROR=off python simulation.py
 
 Because of compiler differences, the gain depends on the backend, but it can amount to several tens of percent speedup. This disables the checks entirely, so an invalid input silently produces a wrong result rather than an error. Validate your inputs with a short run first, then turn the checks off for production.
 
+### Keep the solver loop on the GPU
+
+On NVIDIA GPUs, XLA records the kernels of a compiled program into CUDA graphs, called command buffers, and launches each graph with a single call. By default these graphs stop at loops and conditionals, so at every step of the solver the GPU waits for the host to check the loop condition and launch the next step. When the steps are short, as in small and medium systems, these round trips take a large part of the run time. Adding loops and conditionals to the recorded commands keeps the whole solver loop on the GPU:
+
+```shell
+XLA_FLAGS=--xla_gpu_enable_command_buffer=+WHILE,+CONDITIONAL python simulation.py
+```
+
+For example, with jaxlib 0.12.1 this made our benchmark simulations 1.33 times faster on an RTX 5070 Ti and 1.10 times faster on a V100 (geometric mean over 21 simulations, up to 1.7 and 1.3 times), with the same compile time and the same results. Simulations whose steps already keep the GPU busy gain little, and very short ones can be slightly slower.
+
 ### Simulate larger systems than the GPU memory
 
 On NVIDIA GPUs, XLA can be allowed to spill its allocations out of the device into system memory (unified memory), which makes it possible to simulate systems that do not fit in the GPU memory:
