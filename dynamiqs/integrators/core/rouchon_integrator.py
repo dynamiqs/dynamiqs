@@ -12,7 +12,6 @@ import jax.numpy as jnp
 from diffrax import AbstractRungeKutta, Bosh3, Euler, Midpoint, ODETerm
 from diffrax._custom_types import VF, Args, BoolScalarLike, Control, RealScalarLike, Y
 from diffrax._local_interpolation import LocalLinearInterpolation
-from jax import Array
 from jaxtyping import PyTree
 
 from ...gradient import Forward, Gradient
@@ -428,8 +427,7 @@ class MESolveFixedRouchonIntegrator(RouchonPropertiesMixin, MESolveDiffraxIntegr
         def rouchon_step(t0, t1, y0):  # noqa: ANN001, ANN202
             # The Rouchon update for a single loss channel is:
             #   rho_{k+1} = sum_k Mk @ rho_k @ Mk^†
-            # See comments of `cholesky_normalize()` and
-            # `unrotated_cholesky_normalize()` for the normalization.
+            # See comment of `unrotated_cholesky_normalize()` for the normalization.
 
             rho = y0
             dt = t1 - t0
@@ -614,16 +612,25 @@ def cholesky_normalize(S: QArray, rho: QArray) -> QArray:
     #                       = I
     # In practice we directly replace rho_k by T^{†(-1)} @ rho_k @ T^{-1} instead of
     # computing all ~Mks.
-    # The stochastic solvers use this normalization. The Rouchon methods of mesolve
-    # use `unrotated_cholesky_normalize()`, which removes the rotation it adds.
 
     return cholesky_factor_normalize(jnp.linalg.cholesky(S.to_jax()), rho)
 
 
 def cholesky_factor_normalize(T: jax.Array, rho: QArray) -> QArray:
     # Same as `cholesky_normalize()`, from the lower triangular factor T of S.
-    rho_jax = _inverse_cholesky_sandwich(T, rho.to_jax())
-    return asqarray(rho_jax, dims=rho.dims, layout=rho.layout)
+    dims = rho.dims
+    layout = rho.layout
+
+    # we want T^{†(-1)} @ y0 @ T^{-1}
+    rho_jax = rho.to_jax()
+
+    # solve T^† @ x = rho => x = T^{†(-1)} @ rho
+    rho_jax = jax.lax.linalg.triangular_solve(
+        T, rho_jax, lower=True, transpose_a=True, conjugate_a=True, left_side=True
+    )
+    # solve x @ T = rho => x = rho @ T^{-1}
+    rho_jax = jax.lax.linalg.triangular_solve(T, rho_jax, lower=True, left_side=False)
+    return asqarray(rho_jax, dims=dims, layout=layout)
 
 
 def unrotated_cholesky_normalize(S: QArray, rho: QArray) -> QArray:
@@ -635,22 +642,17 @@ def unrotated_cholesky_normalize(S: QArray, rho: QArray) -> QArray:
     #   C = (I - K/2)^{-1} @ (I + K/2), where K = (T^† - T)/2 is anti-Hermitian.
     # Then T^{†(-1)} @ C = S^{-1/2}, with an error of order (S - I)^2. As C is
     # unitary, the scheme stays trace-preserving. We replace rho_k by
-    #   T^{†(-1)} @ C @ rho_k @ C^† @ T^{-1}.
+    #   M @ rho_k @ M^†, with M = T^{†(-1)} @ C.
     T = jnp.linalg.cholesky(S.to_jax())  # T lower triangular
     identity = jnp.eye(T.shape[-1], dtype=T.dtype)
     K = 0.5 * (T.conj().mT - T)
     C = jnp.linalg.solve(identity - 0.5 * K, identity + 0.5 * K)
-    rho_jax = _inverse_cholesky_sandwich(T, C @ rho.to_jax() @ C.conj().mT)
-    return asqarray(rho_jax, dims=rho.dims, layout=rho.layout)
-
-
-def _inverse_cholesky_sandwich(T: Array, rho: Array) -> Array:
-    # solve T^† @ x = rho => x = T^{†(-1)} @ rho
-    rho = jax.lax.linalg.triangular_solve(
-        T, rho, lower=True, transpose_a=True, conjugate_a=True, left_side=True
+    # solve T^† @ M = C => M = T^{†(-1)} @ C
+    M = jax.lax.linalg.triangular_solve(
+        T, C, lower=True, transpose_a=True, conjugate_a=True, left_side=True
     )
-    # solve x @ T = rho => x = rho @ T^{-1}
-    return jax.lax.linalg.triangular_solve(T, rho, lower=True, left_side=False)
+    rho_jax = M @ rho.to_jax() @ M.conj().mT
+    return asqarray(rho_jax, dims=rho.dims, layout=rho.layout)
 
 
 class MESolveAdaptiveRouchon2Integrator(MESolveAdaptiveRouchonIntegrator):
