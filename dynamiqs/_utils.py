@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, TypeGuard, get_args
 
 import equinox as eqx
+import jax
 import jax.numpy as jnp
 from jax import Array
 from jaxtyping import ArrayLike, PyTree, ScalarLike
@@ -62,3 +64,54 @@ def check_compatible_dims(dims1: tuple[int, ...], dims2: tuple[int, ...]):
         raise ValueError(
             f'Qarrays have incompatible dimensions. Got {dims1} and {dims2}.'
         )
+
+
+# The size from which `odd_sized` pays, tuned on an A100: about the size from which XLA
+# unrolls GPU kernels there, the number of threads it runs at once (108
+# multiprocessors x 2048).
+MIN_SIZE_ODD = 2**18
+
+
+def flatten_odd(x: Array) -> Array:
+    # x flattened, with a trailing zero if it has an even number of elements
+    x = jnp.ravel(x)
+    return jnp.pad(x, (0, 1 - x.size % 2))
+
+
+def odd_sized(fn: Callable, *xs: Array) -> tuple[Array, ...]:
+    # fn(*xs) for an elementwise fn of arrays of one shape that returns a tuple of
+    # arrays of that shape, with its outputs written out flattened to an odd number of
+    # elements. XLA unrolls an elementwise GPU kernel by gcd(number of elements, 4),
+    # and for complex arrays the unrolled kernels that evaluate a vector field reading
+    # its input at many offsets (the fused DIA Lindbladian) and combine it into the
+    # next stage input were 1.5-3x slower on an A100 (openxla/xla#50467). The barrier
+    # keeps XLA from slicing the outputs back to their shape before writing them.
+    # Under vmap, the whole batch is flattened, for an odd number of elements at any
+    # batch size; a batch sharded across devices is then no longer split evenly, and
+    # XLA moves data between them. The tangents are those of fn.
+
+    @jax.custom_batching.custom_vmap
+    def odd(*xs: Array) -> tuple[Array, ...]:
+        out = jax.lax.optimization_barrier(fn(*map(flatten_odd, xs)))
+        return tuple(x[: xs[0].size].reshape(xs[0].shape) for x in out)
+
+    @odd.def_vmap
+    def odd_vmap(
+        axis_size: int, in_batched: list[bool], *xs: Array
+    ) -> tuple[tuple[Array, ...], tuple[bool, ...]]:
+        xs = tuple(
+            x if batched else jnp.broadcast_to(x, (axis_size, *x.shape))
+            for x, batched in zip(xs, in_batched, strict=True)
+        )
+        out = odd(*xs)
+        return out, (True,) * len(out)
+
+    @jax.custom_jvp
+    def odd_jvp(*xs: Array) -> tuple[Array, ...]:
+        return odd(*xs)
+
+    @odd_jvp.defjvp
+    def _(primals: tuple, tangents: tuple) -> tuple:
+        return odd_jvp(*primals), jax.jvp(fn, primals, tangents)[1]
+
+    return odd_jvp(*xs)
