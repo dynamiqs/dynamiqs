@@ -296,9 +296,11 @@ class TestSparseDIAQArray:
 
     @pytest.mark.parametrize('transform', [jax.vmap, jax.grad])
     def test_lindbladian_many_shifts_on_gpu(self, monkeypatch, transform):
-        # on GPU the first pass of two is written out with an odd number of elements,
-        # which has its own batching and differentiation rules: CI forces that path
+        # on GPU the first pass of two is written out with an odd number of elements
+        # when it is large, which has its own batching and differentiation rules: CI
+        # forces that path
         monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
+        monkeypatch.setattr(sparsedia_primitives, 'MIN_SIZE_ODD', 0)
         calls = []
         odd_sized = sparsedia_primitives.odd_sized
 

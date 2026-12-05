@@ -40,7 +40,7 @@ from diffrax._custom_types import Args, BoolScalarLike, RealScalarLike, Y
 from jax.experimental import layout
 from jaxtyping import Array, ArrayLike, PyTree
 
-from ..._utils import odd_sized
+from ..._utils import MIN_SIZE_ODD, odd_sized
 
 
 def _combine(
@@ -84,13 +84,6 @@ def _row_major(x: PyTree) -> PyTree:
         ),
         x,
     )
-
-
-# The size from which an unrolled step writes its stages out with an odd number of
-# elements (see `odd_sized`), tuned on an A100: about the size from which XLA unrolls
-# GPU kernels there, the number of threads it runs at once (108 multiprocessors x
-# 2048).
-_MIN_SIZE_ODD_STAGES = 2**18
 
 
 def _odd_sized_trees(
@@ -216,7 +209,7 @@ class _UnrolledERK(dx.AbstractERK):
         # `odd_sized`). The size is that of one batch element: under vmap, XLA sees
         # the whole batch, so a batch of smaller states keeps the unrolled kernels.
         leaves, treedef = jtu.tree_flatten(y0)
-        odd = all(x.size >= _MIN_SIZE_ODD_STAGES for x in leaves)
+        odd = all(x.size >= MIN_SIZE_ODD for x in leaves)
 
         def odd_sized_stages(fn: Callable, *trees: PyTree) -> tuple[PyTree, ...]:
             return _odd_sized_trees(fn, treedef, *trees) if odd else fn(*trees)

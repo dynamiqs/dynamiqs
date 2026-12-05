@@ -66,6 +66,12 @@ def check_compatible_dims(dims1: tuple[int, ...], dims2: tuple[int, ...]):
         )
 
 
+# The size from which `odd_sized` pays, tuned on an A100: about the size from which XLA
+# unrolls GPU kernels there, the number of threads it runs at once (108
+# multiprocessors x 2048).
+MIN_SIZE_ODD = 2**18
+
+
 def flatten_odd(x: Array) -> Array:
     # x flattened, with a trailing zero if it has an even number of elements
     x = jnp.ravel(x)
