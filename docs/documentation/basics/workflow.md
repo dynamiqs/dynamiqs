@@ -85,7 +85,7 @@ print(result)
 |██████████| 100.0% ◆ elapsed 4.57ms ◆ remaining 0.00ms
 ==== SESolveResult ====
 Method  : Dopri5
-Infos   : 56 steps (48 accepted, 8 rejected)
+Infos   : 52 steps (47 accepted, 5 rejected)
 States  : QArray complex64 (101, 2, 1) | 1.6 Kb
 Expects : Array complex64 (1, 101) | 0.8 Kb
 ```
