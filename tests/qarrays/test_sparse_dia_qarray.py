@@ -8,6 +8,7 @@ import pytest
 from equinox import EquinoxRuntimeError
 
 import dynamiqs as dq
+from dynamiqs.qarrays import sparsedia_primitives
 from dynamiqs.qarrays.dense_dataarray import DenseDataArray
 from dynamiqs.qarrays.materialized_qarray import MaterializedQArray
 from dynamiqs.qarrays.sparsedia_dataarray import SparseDIADataArray
@@ -292,6 +293,36 @@ class TestSparseDIAQArray:
         assert _allclose(out_dense, out_dia, atol=1e-6 * jnp.abs(out_dense).max())
         # a shift and its mirror share a pass: run eagerly, the sum is exactly Hermitian
         assert jnp.array_equal(out_dia, out_dia.mT.conj())
+
+    @pytest.mark.parametrize('transform', [jax.vmap, jax.grad])
+    def test_lindbladian_many_shifts_on_gpu(self, monkeypatch, transform):
+        # on GPU the first pass of two is written out with an odd number of elements,
+        # which has its own batching and differentiation rules: CI forces that path
+        monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
+        calls = []
+        odd_sized = sparsedia_primitives.odd_sized
+
+        def spy(*args):
+            calls.append(None)
+            return odd_sized(*args)
+
+        monkeypatch.setattr(sparsedia_primitives, 'odd_sized', spy)
+        a = dq.destroy(10, layout=dq.dia)
+        L = a + a @ a + a @ a @ a + 0.5 * (a + a @ a + a @ a @ a).dag()
+        H = a.dag() @ a + 0.3 * (a + a.dag())
+        # a complex state without symmetry and a complex coefficient: a pass written
+        # transposed, or a conjugated tangent, changes the result
+        rho = dq.random.dm(jax.random.key(0), (10,))
+
+        def loss(H, L, x):
+            out = dq.lindbladian(H, [(1 + 0.5j) * x * L], rho)
+            return jnp.sum(jnp.abs(out.to_jax()) ** 2)
+
+        x = jnp.linspace(0.5, 1.5, 3) if transform is jax.vmap else 0.7
+        out_dense = transform(lambda x: loss(H.asdense(), L.asdense(), x))(x)
+        out_dia = transform(lambda x: loss(H, L, x))(x)
+        assert calls
+        assert _allclose(out_dense, out_dia, rtol=1e-5)
 
     @pytest.mark.parametrize(
         ('sizes', 'expected'),
