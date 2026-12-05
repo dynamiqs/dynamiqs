@@ -227,7 +227,7 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
         y0: PyTree,
         saveat: dx.SaveAt,
         event: dx.Event | None = None,
-        dtmax: float | None = None,
+        dtmax: Scalar | float | None = None,
         throw: bool = True,
     ) -> dx.Solution:
         with warnings.catch_warnings():
@@ -311,7 +311,7 @@ def call_diffeqsolve(
     discontinuity_ts: Array,
     event: dx.Event | None = None,
     save: Callable | None = None,
-    dtmax: float | None = None,
+    dtmax: Scalar | float | None = None,
 ) -> dx.Solution:
     # === define custom diffrax integrator
     class BasicDiffraxIntegrator(DiffraxIntegrator):
