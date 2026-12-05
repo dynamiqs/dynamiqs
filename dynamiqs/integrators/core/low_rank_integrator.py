@@ -27,7 +27,6 @@ from ...method import (
 from ...qarrays.qarray import QArray
 from ...qarrays.utils import asqarray
 from ...result import MESolveLowRankResult, Result, SolveSaved
-from ...time_qarray import ConstantTimeQArray
 from .._utils import assert_method_supported
 from .abstract_integrator import BaseIntegrator
 from .diffrax_integrator import AdaptiveStepInfos, FixedStepInfos, call_diffeqsolve
@@ -321,10 +320,7 @@ class MESolveLowRankIntegrator(
         # -iH - 1/2 sum L^dag L is computed once, before the solve: a vector-field
         # evaluation then applies one operator instead of H and each L^dag (for dense
         # operators, a product with an n x n matrix each).
-        constant = all(
-            isinstance(x, ConstantTimeQArray) and x.tstart is None and x.tend is None
-            for x in [self.H, *self.Ls]
-        )
+        constant = self.constant
         if constant:
             Hnh = -1j * self.H(self.t0)
             for L in self.Ls:
