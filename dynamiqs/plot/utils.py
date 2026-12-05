@@ -407,4 +407,6 @@ def gifit(
 
         return Image(data=gif_buffer.getvalue(), format='gif')
 
-    return wrapper
+    # a `ParamSpec` cannot be extended with keyword-only arguments, so the return type
+    # leaves out `gif_duration` and `fps`
+    return wrapper  # ty: ignore[invalid-explicit-return]
