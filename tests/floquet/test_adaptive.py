@@ -3,6 +3,7 @@ import jax.numpy as jnp
 import pytest
 
 import dynamiqs as dq
+from dynamiqs.integrators.core.floquet_integrator import _diagonalize_unitary
 from dynamiqs.method import Tsit5
 
 from ..order import TEST_LONG
@@ -43,3 +44,24 @@ class TestFloquet:
         evals = jnp.exp(-1j * result.quasienergies * T)
         assert jnp.allclose(modes.mT.conj() @ modes, jnp.eye(n), atol=1e-5)
         assert jnp.allclose(U @ modes, modes * evals, atol=1e-5)
+
+    @pytest.mark.parametrize('spectrum', ['plus_minus_one', 'opposite_pole'])
+    def test_diagonalize_unitary(self, spectrum):
+        # dq.floquet cannot build exact eigenvalues, so the diagonalization is called
+        # directly
+        if spectrum == 'plus_minus_one':
+            # sigmax has the eigenvalues ±1
+            U = dq.sigmax().to_jax()
+        else:
+            # e^{1i}U has an eigenphase next to π, so the rough eigenphases come from
+            # the opposite pole; without their shift by π, the final pole falls on
+            # the eigenphase a / 2
+            key = jax.random.PRNGKey(42)
+            _, R = jnp.linalg.eigh(dq.random.herm(key, (4, 4)).to_jax())
+            a = jnp.pi - 1 - 1e-4
+            U = (R * jnp.exp(1j * jnp.array([0.0, 0.2, a / 2, a]))) @ R.mT.conj()
+
+        evals, evecs = _diagonalize_unitary(U)
+        n = U.shape[-1]
+        assert jnp.allclose(evecs.mT.conj() @ evecs, jnp.eye(n), atol=1e-5)
+        assert jnp.allclose(U @ evecs, evecs * evals, atol=1e-5)
