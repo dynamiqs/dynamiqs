@@ -1,4 +1,4 @@
-"""Diffrax's `ClipStepSizeController`, with two workarounds for Diffrax 0.7.2.
+"""Diffrax's `ClipStepSizeController`, with three workarounds for Diffrax 0.7.2.
 
 1. **Steps after a jump time move with it** (diffrax issue #772, fixed by diffrax pull
    request #773). Without this, derivatives with respect to close jump times are wrong
@@ -18,8 +18,17 @@
    `diffrax` lower bound, then remove the swap (`_clip`, `_find_idx_by_counting`,
    `private_search_available` and their tests).
 
-Once both are removed, use `dx.ClipStepSizeController` in `diffrax_integrator.py` and
-delete this module and its tests.
+3. **A step that stops just short of a jump time ends where the clip would end it**
+   (diffrax issue #810).
+   With equally spaced jump times and a constant step, a proposed step can end a few
+   rounding errors before the next jump time. Diffrax leaves it alone. The next step
+   is then a sliver, and the step size regrows from it. See `_snap_to_jump`.
+   To remove: once Diffrax does it, the strict xfail
+   `test_no_sliver_step_before_jump[diffrax]` passes and fails the test suite. Raise
+   the `diffrax` lower bound, then remove `_snap_to_jump`.
+
+Once all three are removed, use `dx.ClipStepSizeController` in `diffrax_integrator.py`
+and delete this module and its tests.
 
 This module reads private parts of Diffrax. If a release changes them, a test fails as
 a reminder: `test_private_search_exists` for `_find_idx_with_hint` (the controller then
@@ -102,9 +111,30 @@ def _drop_step_tangent(
     return jnp.where(move, moved_t1, next_t1)
 
 
+def _snap_to_jump(
+    next_t0: Array, next_t1: Array, jump_info: tuple[Array, Array] | None
+) -> Array:
+    # Why: with equally spaced jump times and a step the inner controller keeps
+    # constant, a proposed step can end a few rounding errors short of the next jump
+    # time. The clip leaves it alone, the step after it is the sliver up to the jump,
+    # and the inner controller then regrows the step from that sliver.
+    # What: when a proposed step stops less than 8 rounding errors of the larger time
+    # before the clip's end, end it there: just before the jump time, as the clip does
+    # for a longer proposal. A `step_ts` time that close before a jump time is stepped
+    # over.
+    if jump_info is None:
+        return next_t1
+    index, ts = jump_info
+    end = eqxi.prevbefore(_get_t(index, ts))
+    scale = jnp.maximum(jnp.abs(next_t0), jnp.abs(end))
+    close = end - next_t1 < 8 * jnp.finfo(next_t1.dtype).eps * scale
+    return jnp.where(close, end, next_t1)
+
+
 class JumpClipController(dx.ClipStepSizeController):
     """Diffrax's `ClipStepSizeController`, with steps that move with the jump and
-    `step_ts` times they land on, and a loop-free search of the next jump.
+    `step_ts` times they land on, a loop-free search of the next jump, and no sliver
+    step before a jump.
     """
 
     def __init__(
@@ -120,6 +150,7 @@ class JumpClipController(dx.ClipStepSizeController):
             *args, **kwargs
         )
         assert state.reject_info is None  # see `_drop_step_tangent`
+        next_t1 = _snap_to_jump(next_t0, next_t1, state.jump_info)
         next_t1 = _drop_step_tangent(
             next_t0, next_t1, made_jump, state.step_info, state.jump_info
         )
