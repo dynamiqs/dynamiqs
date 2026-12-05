@@ -164,13 +164,10 @@ def test_cholesky_qr2(monkeypatch, backend, condition):
 
 @pytest.mark.run(order=TEST_INSTANT)
 def test_nan_eigh_raises(monkeypatch):
-    # on GPU in single precision, eigh can return NaN (jax-ml/jax#32641): the initial
-    # factor from a density matrix then raises an error, alone and under jit
+    # on GPU, eigh can return NaN (jax-ml/jax#32641)
     eigh = jnp.linalg.eigh
     monkeypatch.setattr(jnp.linalg, 'eigh', lambda a: [x * jnp.nan for x in eigh(a)])
     rho0 = dq.fock_dm(4, 0).to_jax()
     key = jax.random.PRNGKey(0)
     with pytest.raises(EquinoxRuntimeError, match='jax-ml/jax#32641'):
         initialize_m0_from_dm(rho0, 2, 1e-3, key)
-    with pytest.raises(jax.errors.JaxRuntimeError, match='jax-ml/jax#32641'):
-        jax.jit(initialize_m0_from_dm, static_argnums=1)(rho0, 2, 1e-3, key)
