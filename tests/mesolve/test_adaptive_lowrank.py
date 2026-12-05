@@ -122,6 +122,72 @@ def test_clipped_constant_jump_operator():
     assert jnp.allclose(result.expects[0].real, expected, atol=1e-4)
 
 
+@pytest.mark.run(order=TEST_LONG)
+@pytest.mark.parametrize('rho0', [dq.coherent(32, 1.0), dq.coherent_dm(32, 1.0)])
+def test_step_capped_at_stability_limit(rho0):
+    # a cavity with loss and dephasing: the decay rate of the last Fock state,
+    # (n - 1)^2 / 2 + (n - 1) / 2 = 496, limits the step of Tsit5 by stability. The
+    # step is capped at this limit, which the controller would otherwise find by
+    # rejecting a step in four. A cap that is too tight would take more steps.
+    n = 32
+    a = dq.destroy(n)
+    tsave = jnp.linspace(0.0, 1.0, 11)
+    result = dq.mesolve(
+        dq.zeros(n),
+        [a, a.dag() @ a],
+        rho0,
+        tsave,
+        exp_ops=[a.dag() @ a],
+        method=LowRank(rank=6, ode_method=Tsit5(), key=jax.random.PRNGKey(0)),
+        progress_meter=False,
+    )
+    assert jnp.allclose(result.expects[0].real, jnp.exp(-tsave), atol=1e-3)
+    assert result.infos.nrejected < 0.1 * result.infos.nsteps
+    assert result.infos.naccepted < 180
+
+
+@pytest.mark.run(order=TEST_LONG)
+def test_step_capped_with_pwc_drive():
+    # the same cavity with a drive in four pieces. The drive does not change the decay
+    # rate: the cap is the same as without it. Without the cap, more than 40 steps are
+    # rejected; a cap that is too tight would take more steps.
+    n = 32
+    a = dq.destroy(n)
+    H = dq.pwc(
+        jnp.linspace(0.0, 1.0, 5), jnp.array([0.5, -0.3, 0.4, -0.2]), a + a.dag()
+    )
+    args = (H, [a, a.dag() @ a], dq.coherent(n, 1.0), jnp.linspace(0.0, 1.0, 11))
+    kwargs = {'exp_ops': [a.dag() @ a], 'progress_meter': False}
+    method = LowRank(rank=6, ode_method=Tsit5(), key=jax.random.PRNGKey(0))
+    result = dq.mesolve(*args, method=method, **kwargs)
+    expected = dq.mesolve(*args, **kwargs)
+    assert jnp.allclose(result.expects, expected.expects, atol=1e-3)
+    assert result.infos.nrejected < 30
+    assert result.infos.naccepted < 190
+
+
+@pytest.mark.run(order=TEST_LONG)
+@pytest.mark.parametrize(
+    ('rho0', 'rank'),
+    [(dq.fock(32, 3), 1), (dq.unit(dq.fock_dm(32, 0) + dq.fock_dm(32, 3)), 2)],
+)
+def test_step_not_capped_without_random_columns(rho0, rank):
+    # a state of the first Fock states, at its own rank, stays on them: the fast modes
+    # hold no weight and limit no step. The solve takes a few steps, and a cap at the
+    # stability limit would make it take more than a hundred.
+    n = 32
+    a = dq.destroy(n)
+    result = dq.mesolve(
+        dq.zeros(n),
+        [a, a.dag() @ a],
+        rho0,
+        jnp.linspace(0.0, 1.0, 11),
+        method=LowRank(rank=rank, ode_method=Tsit5(), key=jax.random.PRNGKey(0)),
+        progress_meter=False,
+    )
+    assert result.infos.nsteps < 20
+
+
 def test_expval_from_m_accepts_qarray():
     # expval_from_m must accept a QArray operator directly (e.g. dia layout)
     # without densifying it first

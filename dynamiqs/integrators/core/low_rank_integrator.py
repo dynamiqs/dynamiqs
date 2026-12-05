@@ -10,7 +10,7 @@ import jax
 import jax.numpy as jnp
 import jax.scipy.linalg as jsp_linalg
 from jax import Array
-from jaxtyping import PyTree, Scalar
+from jaxtyping import DTypeLike, PyTree, Scalar
 
 from ..._checks import check_hermitian
 from ...method import (
@@ -27,11 +27,18 @@ from ...method import (
 from ...qarrays.qarray import QArray
 from ...qarrays.utils import asqarray
 from ...result import MESolveLowRankResult, Result, SolveSaved
-from .._utils import assert_method_supported
+from .._utils import assert_method_supported, ispwc
 from .abstract_integrator import BaseIntegrator
 from .diffrax_integrator import AdaptiveStepInfos, FixedStepInfos, call_diffeqsolve
 from .interfaces import MEInterface, SolveInterface
 from .save_mixin import SolveSaveMixin
+
+# An explicit Runge-Kutta step of size dt is stable for a mode that decays at rate
+# lambda only while dt * lambda stays inside the stability region of the method, which
+# crosses the negative real axis at 3.51 (Tsit5), 3.31 (Dopri5) and 5.17 (Dopri8). The
+# values below are 6% smaller: the margin covers modes off the real axis and the
+# estimate of the rate, which a power iteration finds a few percent too small.
+_STABLE_DECAY_PER_STEP = {Tsit5: 3.3, Dopri5: 3.1, Dopri8: 4.85}
 
 
 def _cholesky_qr2(A: Array) -> tuple[Array, Array]:
@@ -203,13 +210,14 @@ def initialize_m0_from_ket(psi0: Array, rank: int, eps: float, key: Array) -> Ar
 
 def initialize_m0_from_dm(
     rho0: Array, rank: int, eps: float, key: Array, eigval_tol: float = 1e-12
-) -> Array:
+) -> tuple[Array, Array]:
     """Initialize the low-rank d.m. m0 from a density matrix rho0.
 
     The largest `rank` eigenvectors of rho0 are used as columns of m0, scaled by
     the square root of their eigenvalues. Columns corresponding to
     near-zero eigenvalues (below `eigval_tol`) are replaced by small random
     perturbations scaled by `eps`, ensuring that the rank is at least `rank`.
+    Also returns whether some column is such a perturbation.
     """
     # eigendecompose rho0 and keep the `rank` largest eigenvalues/vectors.
     evals, evecs = jnp.linalg.eigh(rho0)
@@ -229,7 +237,7 @@ def initialize_m0_from_dm(
     mask = (evals_rank <= tol).astype(cols.real.dtype)
     cols = cols + rand * (eps * mask)[None, :]
 
-    return normalize_m(cols)
+    return normalize_m(cols), mask.any()
 
 
 def expval_from_m(m: Array, op: QArray) -> Array:
@@ -295,9 +303,12 @@ class MESolveLowRankIntegrator(
         if self.y0.isket():
             psi0 = self.y0.to_jax()
             m0 = initialize_m0_from_ket(psi0, self.method.rank, eps, self.method.key)
+            random_columns = self.method.rank > 1
         else:
             rho0 = self.y0.todm().to_jax()
-            m0 = initialize_m0_from_dm(rho0, self.method.rank, eps, self.method.key)
+            m0, random_columns = initialize_m0_from_dm(
+                rho0, self.method.rank, eps, self.method.key
+            )
 
         linear_solvers = {
             LinearSolver.CHOLESKY: (_cholesky_cache, _cholesky_solve_cached),
@@ -312,6 +323,7 @@ class MESolveLowRankIntegrator(
         # evaluation then applies one operator instead of H and each L^dag (for dense
         # operators, a product with an n x n matrix each).
         constant = self.constant
+        Hnh = None
         if constant:
             Hnh = -1j * self.H(self.t0)
             for L in self.Ls:
@@ -356,11 +368,88 @@ class MESolveLowRankIntegrator(
             self.options,
             self.discontinuity_ts,
             save=save,
+            dtmax=self.dtmax(Hnh, m0.dtype, random_columns),
         )
 
         ys = cast(tuple, solution.ys)
         saved = self.postprocess_saved(ys[0], to_m(ys[1]))
         return self.result(saved, infos=self.infos(solution.stats))
+
+    def dtmax(
+        self, Hnh: QArray | None, dtype: DTypeLike, random_columns: Array | bool
+    ) -> Array | None:
+        # The fastest decay of -iH - 1/2 sum L^dag L (the top of a truncated Fock space
+        # for a loss operator) limits the step of an explicit method by stability, not
+        # by accuracy. The error of a step above this limit grows on the smallest
+        # singular directions of m, where the pseudo-inverse amplifies it, so the
+        # step-size controller finds the limit by rejecting steps again and again.
+        # With operators constant between `discontinuity_ts`, the rate is known before
+        # the solve (power iteration on each interval), and the step is capped. With
+        # many intervals, the power iterations would cost more than they save.
+        # `Hnh` is the precomputed -iH - 1/2 sum L^dag L of constant operators.
+        stable_decay = _STABLE_DECAY_PER_STEP.get(type(self.method.ode_method))
+        few_intervals = self.discontinuity_ts.size <= 16
+        piecewise_constant = all(ispwc(x) for x in [self.H, *self.Ls])
+        capped = piecewise_constant and few_intervals and self.method.rank > 1
+        if stable_decay is None or not capped:
+            return None
+
+        dtype = jnp.result_type(dtype, self.H.dtype, *[L.dtype for L in self.Ls])
+        key = jax.random.fold_in(self.method.key, 1)
+
+        def decay_rate(t: Array, v: Array, iterations: int) -> tuple[Array, Array]:
+            H, Ls = self.H(t), self.L(t)
+            Lds = [L.dag() for L in Ls]
+
+            def apply(v):  # noqa: ANN001, ANN202
+                if Hnh is not None:
+                    return (Hnh @ v).to_jax()
+                out = (-1j) * (H @ v).to_jax()
+                for L, Ld in zip(Ls, Lds, strict=True):
+                    out -= 0.5 * (Ld @ (L @ v)).to_jax()
+                return out
+
+            def iterate(_: int, v: Array) -> Array:
+                v = apply(v)
+                return v / jnp.linalg.norm(v)
+
+            v = jax.lax.fori_loop(0, iterations, iterate, v)
+            w = apply(v)
+            rate = jnp.linalg.norm(w)
+            # a mode that mostly rotates meets the stability region elsewhere on its
+            # boundary: it sets no cap
+            return jnp.where(-jnp.vdot(v, w).real > 0.7 * rate, rate, 0.0), v
+
+        t0, t1 = self.ts[0], self.ts[-1]
+        edges = jnp.clip(self.discontinuity_ts, t0, t1)
+        edges = jnp.concatenate([t0[None], edges, t1[None]])
+
+        def slowest_rate() -> Array:
+            # The first interval gets at least 50 iterations. Each next interval starts
+            # from the vector of the previous one and gets 10: enough when the fastest
+            # mode changes little from an interval to the next. When it moves to a state
+            # on which this vector holds no weight, the rate of that interval is
+            # underestimated, and the cap is looser than the stability limit.
+            v = jax.random.normal(key, (self.y0.shape[-2], 1)).astype(dtype)
+            _, v = decay_rate((edges[0] + edges[1]) / 2, v, 40)
+
+            def interval_rate(
+                v: Array, interval: tuple[Array, Array]
+            ) -> tuple[Array, Array]:
+                start, end = interval
+                rate, v = decay_rate((start + end) / 2, v, 10)
+                # an empty interval (repeated or clipped `discontinuity_ts`) sets no cap
+                return v, jnp.where(end > start, rate, jnp.inf)
+
+            return jax.lax.scan(interval_rate, v, (edges[:-1], edges[1:]))[1].min()
+
+        # The interval with the slowest decay sets the cap: a step that is stable in
+        # some interval is never refused. Only the random columns of m0 hold every
+        # mode. Without them the fastest mode may hold no weight: it then limits no
+        # step, a cap would only slow the solve down, and none is set.
+        no_rate = lambda: jnp.zeros((), jnp.finfo(dtype).dtype)
+        rate = jax.lax.cond(random_columns, slowest_rate, no_rate)
+        return jax.lax.stop_gradient(stable_decay / rate).astype(self.ts.dtype)
 
     def save(self, t: Scalar, y: PyTree) -> SolveSaved:
         m = y
