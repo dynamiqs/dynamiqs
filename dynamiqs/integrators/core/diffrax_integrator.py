@@ -158,9 +158,9 @@ class _PIDController(dx.PIDController):
     # stability limits the step (a large Hilbert space, a strong dissipation), the
     # error then grows from step to step until a step is rejected, again and again.
     # This controller also shrinks the step after an accepted step whose error is
-    # about to reach the tolerance. The factor is the one of Diffrax's I controller,
-    # which is then between `safety` and 1. The shrunk step is not clipped to `dtmin`,
-    # which dynamiqs does not set.
+    # about to reach the tolerance. The factor has the formula of Diffrax's I
+    # controller, `safety * error**(-1 / order)`, which is then between `safety` and
+    # 1. The shrunk step is not clipped to `dtmin`, which dynamiqs does not set.
     # It reads Diffrax's controller state, whose first entry is one over the scaled
     # error of the last accepted step: `test_step_after_accepted_step` fails if a
     # Diffrax release changes it.
@@ -183,8 +183,9 @@ class _PIDController(dx.PIDController):
         # for a zero error: no shrink), and of the last accepted step before it
         inv_error, prev_inv_error = state[0], controller_state[0]
         order = error_order if self.error_order is None else self.error_order
-        # if the error keeps growing at the same rate, the next step of the same size
-        # has an error of error**2 / prev_error: shrink the step if it reaches 1
+        # if the last two accepted steps have the same size and the error keeps
+        # growing at the same rate, the next step of that size has an error of
+        # error**2 / prev_error: shrink the step if it reaches 1
         shrink = keep_step & (inv_error > 1) & (inv_error**2 <= prev_inv_error)
         factor = jnp.minimum(self.safety * inv_error ** (1 / order), 1.0)
         factor = jax.lax.stop_gradient(factor).astype(jnp.result_type(next_t1))

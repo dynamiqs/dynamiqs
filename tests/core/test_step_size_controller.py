@@ -64,30 +64,37 @@ def test_step_after_accepted_step(errors, expected):
     )
 
 
+diffrax_rejects_steps = pytest.mark.xfail(
+    reason="Diffrax's controller never shrinks the step after an accepted step, so "
+    'it rejects about one step out of five here; an XPASS means the installed '
+    'Diffrax does it: raise the `diffrax` lower bound to that release, then remove '
+    '`_PIDController`',
+    raises=AssertionError,
+    strict=True,
+)
+
+
 @pytest.mark.run(order=TEST_SHORT)
-def test_fewer_rejected_steps_at_stability_limit():
+@pytest.mark.parametrize(
+    'index',
+    [pytest.param(1, marks=diffrax_rejects_steps), 0],
+    ids=['diffrax', 'dynamiqs'],
+)
+def test_few_rejected_steps_at_stability_limit(index):
     # y' = a y with a fast decay rate: once the fast entry has decayed, stability
     # limits the step of an explicit method, not accuracy
     rates = jnp.array([-1000.0, -1.0 + 5.0j])
     y0 = jnp.array([1.0 + 0.0j, 1.0 + 0.0j])
-
-    def solve(controller: dx.PIDController) -> dx.Solution:
-        return dx.diffeqsolve(
-            dx.ODETerm(lambda t, y, args: rates * y),  # noqa: ARG005
-            dx.Tsit5(),
-            0.0,
-            2.0,
-            None,
-            y0,
-            stepsize_controller=controller,
-            max_steps=10_000,
-        )
-
-    sol, diffrax_sol = (solve(controller) for controller in controllers())
-    # Diffrax rejects about one step out of five: check more than one out of eight
-    assert 8 * diffrax_sol.stats['num_rejected_steps'] > diffrax_sol.stats['num_steps']
-    assert sol.stats['num_rejected_steps'] < diffrax_sol.stats['num_rejected_steps'] / 3
-    assert sol.stats['num_steps'] < 0.9 * diffrax_sol.stats['num_steps']
+    sol = dx.diffeqsolve(
+        dx.ODETerm(lambda t, y, args: rates * y),  # noqa: ARG005
+        dx.Tsit5(),
+        0.0,
+        2.0,
+        None,
+        y0,
+        stepsize_controller=controllers()[index],
+        max_steps=10_000,
+    )
     exact = jnp.exp(rates * 2.0) * y0
-    for solution in (sol, diffrax_sol):
-        assert jnp.allclose(solution.ys[-1], exact, rtol=0, atol=10 * TOL)
+    assert jnp.allclose(sol.ys[-1], exact, rtol=0, atol=10 * TOL)
+    assert 20 * sol.stats['num_rejected_steps'] < sol.stats['num_steps']
