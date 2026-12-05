@@ -380,8 +380,8 @@ class _StagesInterpolation(dx.AbstractLocalInterpolation):
     # These interpolations are linear in (y0, y1, k): the output is the combination of
     # the inputs with the weights of `base` at t, without the inputs whose weight is
     # always zero (`zero`, indices in (y0, y1, *k)).
-    t0: RealScalarLike  # ty: ignore[invalid-attribute-override]
-    t1: RealScalarLike  # ty: ignore[invalid-attribute-override]
+    t0: RealScalarLike  # ty: ignore[incompatible-attribute-override]
+    t1: RealScalarLike  # ty: ignore[incompatible-attribute-override]
     y0: Y
     y1: Y
     k: _Stages
