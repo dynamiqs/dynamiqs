@@ -12,7 +12,7 @@ from dynamiqs.integrators.core.jump_clip_controller import (
     private_search_available,
 )
 
-from ..order import TEST_INSTANT, TEST_LONG
+from ..order import TEST_INSTANT, TEST_LONG, TEST_SHORT
 
 
 @pytest.mark.run(order=TEST_INSTANT)
@@ -75,6 +75,46 @@ def test_diffrax_search_is_loop_free():
     ts = jnp.linspace(0.0, 1.0, 10)
     search = jax.jit(lambda t: dx_clip._find_idx_with_hint(t, ts, 0))
     assert 'stablehlo.while' not in search.lower(0.5).as_text()
+
+
+diffrax_sliver_step = pytest.mark.xfail(
+    reason='diffrax#810: a step ends a few rounding errors before a jump time, and '
+    'the next step is a sliver; an XPASS means the installed Diffrax fixed it: '
+    'see the docstring of `jump_clip_controller.py` for what to remove',
+    raises=AssertionError,
+    strict=True,
+)
+
+
+@pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.parametrize(
+    'controller',
+    [
+        pytest.param(dx.ClipStepSizeController, marks=diffrax_sliver_step),
+        JumpClipController,
+    ],
+    ids=['diffrax', 'dynamiqs'],
+)
+def test_no_sliver_step_before_jump(controller):
+    # y' = -y with 23 equally spaced jump times and a step that cannot grow: every
+    # step is one whole interval between two jump times. After a sliver step the step
+    # stays a sliver, and the solve stops at `max_steps`.
+    edges = jnp.linspace(0.0, 1.0, 25)
+    stepsize_controller = controller(
+        dx.PIDController(rtol=1e-3, atol=1e-3, factormax=1.0), jump_ts=edges[1:-1]
+    )
+    sol = dx.diffeqsolve(
+        dx.ODETerm(lambda t, y, args: -y),  # noqa: ARG005
+        dx.Tsit5(),
+        0.0,
+        1.0,
+        1 / 24,
+        jnp.array(1.0),
+        stepsize_controller=stepsize_controller,
+        max_steps=100,
+        throw=False,
+    )
+    assert sol.stats['num_steps'] == 24
 
 
 diffrax_tangent_blowup = pytest.mark.xfail(
