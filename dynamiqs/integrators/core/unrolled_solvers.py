@@ -166,7 +166,6 @@ def _odd_sized_tangents(
 
     @odd_sized_tangents.defjvp
     def _(primals: tuple, tangents: tuple) -> tuple:
-        # fn is linear: its tangents are fn of the tangents
         tangents_out = _odd_sized_trees(fn, treedef, *tangents)
         return odd_sized_tangents(*primals), tangents_out
 
@@ -295,22 +294,21 @@ class _UnrolledERK(dx.AbstractERK):
         leaves, treedef = jtu.tree_flatten(y0)
         odd = all(x.size >= _MIN_SIZE_ODD_STAGES for x in leaves)
         if odd:
-            odd_sized = _odd_sized_trees
+            write = _odd_sized_trees
         elif isinstance(self.gradient, Forward):
-            odd_sized = _odd_sized_tangents
+            write = _odd_sized_tangents
         else:
-            odd_sized = None
+            write = None
 
         def odd_sized_stages(fn: Callable, *trees: PyTree) -> tuple[PyTree, ...]:
-            if odd_sized is None:
+            if write is None:
                 return fn(*trees)
-            return odd_sized(fn, treedef, *trees)
+            return write(fn, treedef, *trees)
 
         def next_stage(k: PyTree, a: np.ndarray) -> tuple[PyTree, PyTree]:
             # the stage k, row-major, and the next stage input
-            if not odd:
+            if write is None:
                 k = _row_major(k)
-            if odd_sized is None:
                 return k, _combine(y0, a, [*ks, k])
             # both written by one kernel
             k, yi = odd_sized_stages(
