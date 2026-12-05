@@ -70,7 +70,7 @@ def test_unrolled_matches_diffrax(monkeypatch, diffrax_reference, backend, odd):
     value_ref, steps_ref, jvp_ref, vjp_ref = diffrax_reference
     monkeypatch.setattr(jax, 'default_backend', lambda: backend)
     if odd:
-        monkeypatch.setattr(unrolled_solvers, '_MIN_SIZE_ODD_STAGES', 0)
+        monkeypatch.setattr(unrolled_solvers, 'MIN_SIZE_ODD', 0)
     jax.clear_caches()
     value, steps = _solve()(1.3)
     jvp, vjp = _derivatives()
@@ -182,7 +182,7 @@ def test_odd_sized_stages_match(monkeypatch):
         return jax.vmap(jax.vmap(_solve()))(amplitudes)
 
     values, steps = run()
-    monkeypatch.setattr(unrolled_solvers, '_MIN_SIZE_ODD_STAGES', 0)
+    monkeypatch.setattr(unrolled_solvers, 'MIN_SIZE_ODD', 0)
     values_odd, steps_odd = run()
     assert jnp.array_equal(steps_odd, steps)
     assert jnp.allclose(values_odd, values, rtol=1e-12)
