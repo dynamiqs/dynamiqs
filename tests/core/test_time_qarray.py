@@ -617,8 +617,8 @@ class TestSummedQArray:
             x + constant(asqarray(jnp.eye(2), dims=(1, 2)))
 
     def test_call_sparsedia(self):
-        # a sum of sparse DIA terms has the offsets and diagonals of its values added
-        # one after the other, also with a batched prefactor and mixed dtypes
+        # summing sparse DIA terms in one pass matches adding them one by one, also
+        # with a batched prefactor and mixed dtypes
         a = destroy(5)
         terms = [
             constant(asqarray(jnp.diag(jnp.arange(5.0)), layout=dia)),
