@@ -250,18 +250,15 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
                 )
 
             # === end the solve just before a jump at t1
-            # Diffrax starts the step after a jump time one ULP after it. For a jump at
-            # t1, or one ULP before, the solve then stops without saving at t1 and the
-            # state saved there stays `inf` (diffrax issue #791). So the solve ends one
-            # ULP before such a jump, and the later save times move onto this end. This
-            # also avoids the rejected steps Diffrax takes before such a jump (74 steps
-            # against 16 on a two-bin pwc ending at the last save time).
-            # To remove: once Diffrax fixes #791 without these rejected steps, the
-            # strict xfail `test_diffrax_saves_at_jump_at_t1` passes and fails the test
-            # suite. Raise the `diffrax` lower bound in `pyproject.toml`, then remove
-            # this block, the lines of `event_integrator.py` that set the time back to
-            # t1, the `eqxi` import, that test and
-            # `test_gradient_wrt_last_save_time_at_discontinuity`.
+            # For a jump at t1 or one ULP before, Diffrax stops without saving at t1
+            # and the state saved there stays `inf` (diffrax issue #791). So the solve
+            # ends one ULP before such a jump, and the later save times move onto this
+            # end. This also avoids the steps Diffrax rejects before such a jump (74
+            # steps against 16 on a two-bin pwc ending at the last save time).
+            # To remove once Diffrax fixes both: the strict xfail
+            # `test_diffrax_saves_at_jump_at_t1` then fails. Raise the `diffrax` lower
+            # bound, then remove this block, its counterpart in `event_integrator.py`
+            # and that test.
             if not self.fixed_step and self.discontinuity_ts.size > 0:
                 jump_ts = self.discontinuity_ts
                 t1_value = jax.lax.stop_gradient(t1)
