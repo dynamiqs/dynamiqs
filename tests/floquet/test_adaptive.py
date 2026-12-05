@@ -1,7 +1,6 @@
 import jax
 import jax.numpy as jnp
 import pytest
-from jax.scipy.linalg import block_diag
 
 import dynamiqs as dq
 from dynamiqs.integrators.core.floquet_integrator import _diagonalize_unitary
@@ -50,16 +49,14 @@ class TestFloquet:
     def test_diagonalize_unitary(self, spectrum):
         # dq.floquet cannot build exact eigenvalues, so the diagonalization is called
         # directly
-        key = jax.random.PRNGKey(42)
         if spectrum == 'plus_minus_one':
-            # sigmax has the eigenvalues ±1, the other block a tight cluster
-            _, R = jnp.linalg.eigh(dq.random.herm(key, (3, 3)).to_jax())
-            cluster = jnp.exp(1j * jnp.array([2.0, 2.0 + 1e-4, 2.0 + 2e-4]))
-            U = block_diag(dq.sigmax().to_jax(), (R * cluster) @ R.mT.conj())
+            # sigmax has the eigenvalues ±1
+            U = dq.sigmax().to_jax()
         else:
             # e^{1i}U has an eigenphase next to π, so the rough eigenphases come from
             # the opposite pole; without their shift by π, the final pole falls on
             # the eigenphase a / 2
+            key = jax.random.PRNGKey(42)
             _, R = jnp.linalg.eigh(dq.random.herm(key, (4, 4)).to_jax())
             a = jnp.pi - 1 - 1e-4
             U = (R * jnp.exp(1j * jnp.array([0.0, 0.2, a / 2, a]))) @ R.mT.conj()

@@ -83,7 +83,8 @@ def _diagonalize_unitary(U: Array) -> tuple[Array, Array]:
     # the transform of V or of -V, whichever has the smaller largest entry: its pole is
     # farther from the spectrum. The eigenphases of -V are those of V minus π. The
     # factor e^{1i} moves both poles away from ±1 and ±i, which are eigenvalues of many
-    # structured unitaries.
+    # structured unitaries. If U has eigenvalues on both poles at once, the gap found
+    # may not be the widest.
     V = jax.lax.stop_gradient(jnp.exp(1j) * U)
     K, K_opposite = cayley(V), cayley(-V)
     opposite = jnp.abs(K_opposite).max((-2, -1)) < jnp.abs(K).max((-2, -1))
