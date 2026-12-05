@@ -79,21 +79,21 @@ def _diagonalize_unitary(U: Array) -> tuple[Array, Array]:
         K = 1j * jnp.linalg.solve(I + W, I - W)
         return 0.5 * (K + K.mT.conj())
 
-    # Rough eigenphases of W = e^{i}U are enough to find the widest gap. They are the
-    # eigenvalues of the transform of W or of -W, whichever has the smaller largest
-    # entry: its pole is farther from the spectrum. The factor e^{i} moves both poles
-    # away from ±1 and ±i, which are eigenvalues of many structured unitaries.
-    W = jnp.exp(1j) * U
-    V = jax.lax.stop_gradient(W)
+    # Rough eigenphases of V = e^{1i}U are enough to find the widest gap. They come from
+    # the transform of V or of -V, whichever has the smaller largest entry: its pole is
+    # farther from the spectrum. The eigenphases of -V are those of V minus π. The
+    # factor e^{1i} moves both poles away from ±1 and ±i, which are eigenvalues of many
+    # structured unitaries.
+    V = jax.lax.stop_gradient(jnp.exp(1j) * U)
     K, K_opposite = cayley(V), cayley(-V)
     opposite = jnp.abs(K_opposite).max((-2, -1)) < jnp.abs(K).max((-2, -1))
     K = jnp.where(opposite[..., None, None], K_opposite, K)
-    phases = 2 * jnp.arctan(jnp.linalg.eigvalsh(K))  # of V, or of -V minus π
+    phases = 2 * jnp.arctan(jnp.linalg.eigvalsh(K))
     phases = jnp.sort(jnp.where(opposite[..., None], phases + jnp.pi, phases))
     gaps = jnp.diff(phases, append=phases[..., :1] + 2 * jnp.pi)
     widest = jnp.argmax(gaps, axis=-1, keepdims=True)
     middle = jnp.take_along_axis(phases + 0.5 * gaps, widest, axis=-1)
-    W = jnp.exp(1j * (jnp.pi - middle))[..., None] * W
+    W = jnp.exp(1j * (1 + jnp.pi - middle))[..., None] * U
     _, evecs = jnp.linalg.eigh(cayley(W))
 
     # fix the arbitrary phase of each mode by making its largest component positive

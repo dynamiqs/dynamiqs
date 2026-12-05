@@ -46,13 +46,25 @@ class TestFloquet:
         assert jnp.allclose(modes.mT.conj() @ modes, jnp.eye(n), atol=1e-5)
         assert jnp.allclose(U @ modes, modes * evals, atol=1e-5)
 
-    def test_exact_plus_minus_one_eigenvalues(self):
+    @pytest.mark.parametrize('spectrum', ['plus_minus_one', 'opposite_pole'])
+    def test_diagonalize_unitary(self, spectrum):
         # dq.floquet cannot build exact eigenvalues, so the diagonalization is called
-        # directly: sigmax has the eigenvalues ±1, the other block a tight cluster
-        _, R = jnp.linalg.eigh(dq.random.herm(jax.random.PRNGKey(42), (3, 3)).to_jax())
-        cluster = jnp.exp(1j * jnp.array([2.0, 2.0 + 1e-4, 2.0 + 2e-4]))
-        U = block_diag(dq.sigmax().to_jax(), (R * cluster) @ R.mT.conj())
+        # directly
+        key = jax.random.PRNGKey(42)
+        if spectrum == 'plus_minus_one':
+            # sigmax has the eigenvalues ±1, the other block a tight cluster
+            _, R = jnp.linalg.eigh(dq.random.herm(key, (3, 3)).to_jax())
+            cluster = jnp.exp(1j * jnp.array([2.0, 2.0 + 1e-4, 2.0 + 2e-4]))
+            U = block_diag(dq.sigmax().to_jax(), (R * cluster) @ R.mT.conj())
+        else:
+            # e^{1i}U has an eigenphase next to π, so the rough eigenphases come from
+            # the opposite pole; without their shift by π, the final pole falls on
+            # the eigenphase a / 2
+            _, R = jnp.linalg.eigh(dq.random.herm(key, (4, 4)).to_jax())
+            a = jnp.pi - 1 - 1e-4
+            U = (R * jnp.exp(1j * jnp.array([0.0, 0.2, a / 2, a]))) @ R.mT.conj()
 
         evals, evecs = _diagonalize_unitary(U)
-        assert jnp.allclose(evecs.mT.conj() @ evecs, jnp.eye(5), atol=1e-5)
+        n = U.shape[-1]
+        assert jnp.allclose(evecs.mT.conj() @ evecs, jnp.eye(n), atol=1e-5)
         assert jnp.allclose(U @ evecs, evecs * evals, atol=1e-5)
