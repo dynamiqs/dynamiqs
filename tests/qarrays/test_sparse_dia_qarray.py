@@ -310,8 +310,8 @@ class TestSparseDIAQArray:
         a = dq.destroy(10, layout=dq.dia)
         L = a + a @ a + a @ a @ a + 0.5 * (a + a @ a + a @ a @ a).dag()
         H = a.dag() @ a + 0.3 * (a + a.dag())
-        # a complex state without symmetry and a complex coefficient: a pass written
-        # transposed, or a conjugated tangent, changes the result
+        # a complex state and a complex coefficient: a pass written transposed, or a
+        # conjugated tangent, changes the result
         rho = dq.random.dm(jax.random.key(0), (10,))
 
         def loss(H, L, x):

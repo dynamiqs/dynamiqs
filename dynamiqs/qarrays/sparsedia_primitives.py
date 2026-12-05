@@ -496,10 +496,10 @@ MAX_FUSED_SHIFTS = 32
 def _pass_barrier(x: Array) -> Array:
     # Keeps XLA from fusing the passes of `lindbladian_sparsedia` back into one. On
     # GPU, the pass is also written out with an odd number of elements (see
-    # `odd_sized`), and the inner barrier keeps the passes of the tangents apart too.
-    # On CPU the odd size brings nothing, and a Lindbladian of two passes was up to
-    # 1.3x slower with it. The backend is chosen when tracing (see
-    # `add_sparsedia_sparsedia`).
+    # `odd_sized`), and the barrier passed to `odd_sized` keeps the passes of the
+    # tangents apart too. On CPU the odd size brings nothing, and a jitted Lindbladian
+    # of two passes was 1.2 to 2.5x slower with it. The backend is chosen when tracing
+    # (see `add_sparsedia_sparsedia`).
     if jax.default_backend() != 'gpu':
         return jax.lax.optimization_barrier(x)
     (x,) = odd_sized(lambda x: (jax.lax.optimization_barrier(x),), x)
