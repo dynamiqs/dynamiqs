@@ -298,11 +298,8 @@ class _UnrolledERK(dx.AbstractERK):
         # === solution, error estimate and dense output
         y1 = yi if tableau.ssal else _combine(y0, tableau.b_sol, ks)
         y_error = _dot(tableau.b_error, ks)
-        # The dense output keeps the stages apart (see `_StagesInterpolation`). At
-        # every step, Diffrax passes it to its loop over the save times, and XLA
-        # copies each odd-sized stage out of its padded buffer for that loop. So for
-        # large states, the dense output is instead the values of the interpolation
-        # at a few fixed times of the step (see `_NodesInterpolation`).
+        # large states: the dense output at fixed times of the step, since XLA copies
+        # each odd-sized stage for Diffrax's save loop (see `_NodesInterpolation`)
         if odd:
             degree = self._interpolation_degree
             dense = _nodes(self.interpolation_cls, degree, y0, y1, ks)
@@ -450,8 +447,8 @@ class _NodesInterpolation(dx.AbstractLocalInterpolation):
     # polynomial. The step stores the values of g at a few fixed times of the step,
     # the nodes (`_nodes`). Here, g is evaluated from these values by Lagrange
     # interpolation. This gives the same polynomial as Diffrax, up to rounding.
-    t0: RealScalarLike  # ty: ignore[invalid-attribute-override]
-    t1: RealScalarLike  # ty: ignore[invalid-attribute-override]
+    t0: RealScalarLike  # ty: ignore[incompatible-attribute-override]
+    t1: RealScalarLike  # ty: ignore[incompatible-attribute-override]
     y0: Y
     k: _Nodes
 
@@ -497,7 +494,7 @@ def _node_weights(
     def weights(theta: Array) -> Array:
         return jnp.stack(_interpolation_weights(base, 0.0, 1.0, theta, nk, dtype))
 
-    # Jitted: op by op, this took about 10x longer on the first call of a solve.
+    # jitted: op by op, the first call of a solve is slower
     with jax.ensure_compile_time_eval():
         values = jax.jit(jax.vmap(weights))(jnp.asarray(nodes, dtype))
     w = np.array(values, np.float64)
