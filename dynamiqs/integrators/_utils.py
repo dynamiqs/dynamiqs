@@ -68,6 +68,12 @@ def isconstant(*xs: TimeQArray) -> bool:
     return all(isinstance(x, ConstantTimeQArray) and _unclipped(x) for x in xs)
 
 
+NAN_EIGH_ERROR_MSG = (
+    'The eigendecomposition of `rho0` returned NaN or infinite values. On GPU, this'
+    ' is a known bug of `eigh` (jax-ml/jax#32641).'
+)
+
+
 def catch_xla_runtime_error(func: Callable) -> Callable:
     # Decorator to catch `XlaRuntimeError`` exceptions, and set a more friendly
     # exception message. Note that this will not work for jitted function, as the
@@ -90,6 +96,9 @@ def catch_xla_runtime_error(func: Callable) -> Callable:
                     ' `max_steps` with the `method` argument, e.g.'
                     ' `method=dq.method.Tsit5(max_steps=1_000_000)`.'
                 ) from e
+            # === NaN eigendecomposition of `rho0` error
+            if NAN_EIGH_ERROR_MSG in str(e):
+                raise RuntimeError(NAN_EIGH_ERROR_MSG) from e
             # === other errors
             raise RuntimeError(
                 'An internal JAX error interrupted the execution, please report this to'

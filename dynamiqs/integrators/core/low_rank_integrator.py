@@ -27,7 +27,7 @@ from ...method import (
 from ...qarrays.qarray import QArray
 from ...qarrays.utils import asqarray
 from ...result import MESolveLowRankResult, Result, SolveSaved
-from .._utils import assert_method_supported
+from .._utils import NAN_EIGH_ERROR_MSG, assert_method_supported
 from .abstract_integrator import BaseIntegrator
 from .diffrax_integrator import AdaptiveStepInfos, FixedStepInfos, call_diffeqsolve
 from .interfaces import MEInterface, SolveInterface
@@ -213,6 +213,8 @@ def initialize_m0_from_dm(
     """
     # eigendecompose rho0 and keep the `rank` largest eigenvalues/vectors.
     evals, evecs = jnp.linalg.eigh(rho0)
+    # a NaN factor makes the solve reject every step until `max_steps`
+    evals = eqx.error_if(evals, ~jnp.all(jnp.isfinite(evals)), NAN_EIGH_ERROR_MSG)
     evals = jnp.maximum(evals, 0.0)
     evals_rank = evals[-rank:][::-1]
     cols = evecs[:, -rank:][:, ::-1] * jnp.sqrt(evals_rank)[None, :]
