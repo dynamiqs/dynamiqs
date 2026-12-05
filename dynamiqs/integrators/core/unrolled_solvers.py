@@ -103,10 +103,7 @@ def _flatten_odd(x: Array) -> Array:
 
 def _devices(x: Array) -> int:
     # the number of devices x is split across, as traced (the mesh of its sharding,
-    # without the axes a `shard_map` body is local to); JAX >= 0.6, earlier versions
-    # count 1
-    if jax.__version_info__ < (0, 6):
-        return 1
+    # without the axes a `shard_map` body is local to)
     mesh = jax.typeof(x).sharding.mesh
     return mesh.size // math.prod(mesh.shape[axis] for axis in mesh.manual_axes)
 
