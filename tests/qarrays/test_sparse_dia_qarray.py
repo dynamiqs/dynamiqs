@@ -294,8 +294,7 @@ class TestSparseDIAQArray:
         # a shift and its mirror share a pass: run eagerly, the sum is exactly Hermitian
         assert jnp.array_equal(out_dia, out_dia.mT.conj())
 
-    @pytest.mark.parametrize('transform', [jax.vmap, jax.grad])
-    def test_lindbladian_many_shifts_on_gpu(self, monkeypatch, transform):
+    def test_lindbladian_many_shifts_on_gpu(self, monkeypatch):
         # on GPU the first pass of two is written out with an odd number of elements
         # when it is large, which has its own batching and differentiation rules: CI
         # forces that path
@@ -320,9 +319,9 @@ class TestSparseDIAQArray:
             out = dq.lindbladian(H, [(1 + 0.5j) * x * L], rho)
             return jnp.sum(jnp.abs(out.to_jax()) ** 2)
 
-        x = jnp.linspace(0.5, 1.5, 3) if transform is jax.vmap else 0.7
-        out_dense = transform(lambda x: loss(H.asdense(), L.asdense(), x))(x)
-        out_dia = transform(lambda x: loss(H, L, x))(x)
+        x = jnp.linspace(0.5, 1.5, 3)
+        grads = lambda H, L: jax.vmap(jax.grad(lambda x: loss(H, L, x)))(x)
+        out_dense, out_dia = grads(H.asdense(), L.asdense()), grads(H, L)
         assert calls
         assert _allclose(out_dense, out_dia, rtol=1e-5)
 
