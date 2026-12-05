@@ -279,7 +279,7 @@ dense_nojump_cavity = NoJumpCavity(
 dia_nojump_cavity = NoJumpCavity(
     n=8, delta=1.0 * Hz, alpha0=0.5, tsave=tsave, layout=dq.dia
 )
-dense_driven_ocavity = DrivenOCavity(
+dense_ringup_ocavity = DrivenOCavity(
     eps=3.0 * Hz,
     n=32,
     delta=1.0 * Hz,
@@ -288,7 +288,7 @@ dense_driven_ocavity = DrivenOCavity(
     tsave=tsave,
     layout=dense,
 )
-dense_weakly_driven_ocavity = DrivenOCavity(
+dense_weak_ringup_ocavity = DrivenOCavity(
     eps=1.0 * Hz,
     n=16,
     delta=1.0 * Hz,

@@ -604,8 +604,8 @@ def cholesky_normalize(S: QArray, rho: QArray) -> QArray:
     #                   = S^{†(-1/2)} @ S @ S^{-1/2}
     #                   = I
     # To (i) keep sparse matrices and (ii) have a generic implementation that also
-    # works for time-dependent systems, we use a Cholesky decomposition at each step
-    # instead of computing S^{-1/2} explicitly. We write S = T @ T^† with T lower
+    # works for time-dependent systems, we use a Cholesky decomposition of S instead of
+    # computing S^{-1/2} explicitly. We write S = T @ T^† with T lower
     # triangular, and we replace
     #   Mk by ~Mk = Mk @ S^{-1/2}
     # such that
@@ -617,7 +617,11 @@ def cholesky_normalize(S: QArray, rho: QArray) -> QArray:
     # The stochastic solvers use this normalization. The Rouchon methods of mesolve
     # use `unrotated_cholesky_normalize()`, which removes the rotation it adds.
 
-    T = jnp.linalg.cholesky(S.to_jax())  # T lower triangular
+    return cholesky_factor_normalize(jnp.linalg.cholesky(S.to_jax()), rho)
+
+
+def cholesky_factor_normalize(T: jax.Array, rho: QArray) -> QArray:
+    # Same as `cholesky_normalize()`, from the lower triangular factor T of S.
     rho_jax = _inverse_cholesky_sandwich(T, rho.to_jax())
     return asqarray(rho_jax, dims=rho.dims, layout=rho.layout)
 
