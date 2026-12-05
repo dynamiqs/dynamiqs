@@ -55,3 +55,9 @@ class TestPlots:
         wigner(self.psis[0], xvec=vec)
         wigner(self.psis[0], yvec=vec)
         wigner(self.psis[0], xvec=vec, yvec=vec)
+
+    @pytest.mark.parametrize('start', [-3, -1, 0, 2])
+    def test_pwc_pulse_time_axis(self, start):
+        _, ax = plt.subplots()
+        plot.pwc_pulse([start, start + 1, start + 2], [1, 2], ax=ax)
+        assert ax.get_xlim() == (start, start + 2)

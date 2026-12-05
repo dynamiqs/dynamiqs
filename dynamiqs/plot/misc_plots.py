@@ -62,4 +62,4 @@ def pwc_pulse(
         ymax_abs = max(abs(ymin), abs(ymax))
         ax.set_ylim(ymin=-ymax_abs, ymax=ymax_abs)
 
-    ax.set(xlim=(0, times[-1]))
+    ax.set(xlim=(times[0], times[-1]))
