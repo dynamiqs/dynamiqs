@@ -267,8 +267,13 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
                 at_end = at_end & (jump_ts > t0)
                 end = jnp.min(jnp.where(at_end, eqxi.prevbefore(jump_ts), t1_value))
                 t1 = t1 + jax.lax.stop_gradient(end - t1)
+                is_sub = lambda x: isinstance(x, dx.SubSaveAt)
                 saveat = eqx.tree_at(
-                    lambda s: [sub.ts for sub in s.subs if sub.ts is not None],
+                    lambda s: [
+                        sub.ts
+                        for sub in jtu.tree_leaves(s.subs, is_leaf=is_sub)
+                        if sub.ts is not None
+                    ],
                     saveat,
                     replace_fn=lambda ts: jnp.minimum(ts, t1),
                 )
