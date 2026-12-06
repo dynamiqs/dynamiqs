@@ -79,10 +79,7 @@ def catch_xla_runtime_error(func: Callable) -> Callable:
             return func(*args, **kwargs)
         except xla_client.XlaRuntimeError as e:
             # === `max_steps` reached error
-            eqx_max_steps_error_msg = (
-                'EqxRuntimeError: The maximum number of method steps was reached. '
-            )
-            if eqx_max_steps_error_msg in str(e):
+            if 'The maximum number of solver steps was reached.' in str(e):
                 default_max_steps = _DEAdaptiveStep.max_steps
                 raise RuntimeError(
                     'The maximum number of method steps has been reached (the default'
