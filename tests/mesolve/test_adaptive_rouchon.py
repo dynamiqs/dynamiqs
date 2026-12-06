@@ -7,7 +7,7 @@ from dynamiqs.method import Rouchon2, Rouchon3
 
 from ..integrator_tester import IntegratorTester
 from ..order import TEST_LONG
-from ..systems import dense_ocavity, otdqubit
+from ..systems import dense_ocavity, dense_ringup_ocavity, otdqubit
 
 # for speed we don't test all possible options:
 # - normalize: set to True
@@ -20,6 +20,10 @@ class TestMESolveAdaptiveRouchon(IntegratorTester):
     @pytest.mark.parametrize('system', [dense_ocavity, otdqubit])
     def test_correctness(self, method_class, system):
         self._test_correctness(system, method_class())
+
+    # a drive makes sum_k Mk^† @ Mk non-diagonal, see `unrotated_cholesky_normalize()`
+    def test_correctness_driven(self):
+        self._test_correctness(dense_ringup_ocavity, Rouchon3())
 
     @pytest.mark.parametrize('method_class', [Rouchon2])
     @pytest.mark.parametrize('system', [dense_ocavity, otdqubit])

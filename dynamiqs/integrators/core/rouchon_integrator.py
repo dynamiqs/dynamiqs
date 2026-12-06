@@ -427,7 +427,7 @@ class MESolveFixedRouchonIntegrator(RouchonPropertiesMixin, MESolveDiffraxIntegr
         def rouchon_step(t0, t1, y0):  # noqa: ANN001, ANN202
             # The Rouchon update for a single loss channel is:
             #   rho_{k+1} = sum_k Mk @ rho_k @ Mk^†
-            # See comment of `cholesky_normalize()` for the normalization.
+            # See comment of `unrotated_cholesky_normalize()` for the normalization.
 
             rho = y0
             dt = t1 - t0
@@ -435,7 +435,7 @@ class MESolveFixedRouchonIntegrator(RouchonPropertiesMixin, MESolveDiffraxIntegr
             kraus_map = self.build_kraus_map(nojump_propagator, self.H, self.L, t0, dt)
 
             if self.method.normalize:
-                rho = cholesky_normalize(kraus_map.S(), rho)
+                rho = unrotated_cholesky_normalize(kraus_map.S(), rho)
 
             return kraus_map(rho), None
 
@@ -559,7 +559,9 @@ class MESolveAdaptiveRouchonIntegrator(
                 propagator_low, self.H, self.L, t0, dt
             )
             rho_low = (
-                cholesky_normalize(kraus_low.S(), rho) if self.method.normalize else rho
+                unrotated_cholesky_normalize(kraus_low.S(), rho)
+                if self.method.normalize
+                else rho
             )
             rho_low = kraus_low(rho_low)
 
@@ -568,7 +570,7 @@ class MESolveAdaptiveRouchonIntegrator(
                 propagator_high, self.H, self.L, t0, dt
             )
             rho_high = (
-                cholesky_normalize(kraus_high.S(), rho)
+                unrotated_cholesky_normalize(kraus_high.S(), rho)
                 if self.method.normalize
                 else rho
             )
@@ -633,6 +635,28 @@ def cholesky_factor_normalize(T: jax.Array, rho: QArray) -> QArray:
     # solve x @ T = rho => x = rho @ T^{-1}
     rho_jax = jax.lax.linalg.triangular_solve(T, rho_jax, lower=True, left_side=False)
     return asqarray(rho_jax, dims=dims, layout=layout)
+
+
+def unrotated_cholesky_normalize(S: QArray, rho: QArray) -> QArray:
+    # The normalization of `cholesky_normalize()`, without its rotation.
+    # T^{†(-1)} is not S^{-1/2}: it is S^{-1/2} @ W, with W a unitary close to the
+    # identity, and W rotates the state at each step. When S is not diagonal (for
+    # example with a drive), this rotation can be much larger than the scheme's own
+    # error. We undo it with the unitary
+    #   C = (I - K/2)^{-1} @ (I + K/2), where K = (T^† - T)/2 is anti-Hermitian.
+    # Then T^{†(-1)} @ C = S^{-1/2}, with an error of order (S - I)^2. As C is
+    # unitary, the scheme stays trace-preserving. We replace rho_k by
+    #   M @ rho_k @ M^†, with M = T^{†(-1)} @ C.
+    T = jnp.linalg.cholesky(S.to_jax())
+    identity = jnp.eye(T.shape[-1], dtype=T.dtype)
+    K = 0.5 * (T.conj().mT - T)
+    C = jnp.linalg.solve(identity - 0.5 * K, identity + 0.5 * K)
+    # solve T^† @ M = C => M = T^{†(-1)} @ C
+    M = jax.lax.linalg.triangular_solve(
+        T, C, lower=True, transpose_a=True, conjugate_a=True, left_side=True
+    )
+    rho_jax = M @ rho.to_jax() @ M.conj().mT
+    return asqarray(rho_jax, dims=rho.dims, layout=rho.layout)
 
 
 class MESolveAdaptiveRouchon2Integrator(MESolveAdaptiveRouchonIntegrator):
