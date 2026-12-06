@@ -86,6 +86,7 @@ def mesolve(
     save_extra: Callable[[Scalar, QArray], PyTree] | None = None,
     vectorized: bool = False,
     assume_hermitian: bool = True,
+    interaction_picture: bool = False,
 ) -> MESolveResult:
     r"""Solve the Lindblad master equation.
 
@@ -200,6 +201,15 @@ def mesolve(
             Diffrax-based ODE methods (not `Kvaerno3` or `Kvaerno5`) and
             `vectorized=False`. In other cases, no assumptions are made on the
             hermiticity of `rho0`. Defaults to `True`.
+        interaction_picture: If `True`, the equation is solved in the interaction
+            picture of the diagonal of `H` at the initial time, and the results are
+            returned in the original frame. Use it when this diagonal (Kerr
+            nonlinearity, detuning) limits the step size. The accuracy then follows
+            `rtol` and `atol`, which can be less accurate than a solve limited by
+            stability. It can take more steps if the diagonal changes in time, or in
+            single precision at tight tolerances, where the round-off of the phase
+            grows with time. Only supported for the methods `Tsit5`, `Dopri5` and
+            `Dopri8`, with `vectorized=False`. Defaults to `False`.
 
     Examples:
         ```python
@@ -295,6 +305,7 @@ def mesolve(
         save_extra=save_extra,
         vectorized=vectorized,
         assume_hermitian=assume_hermitian,
+        interaction_picture=interaction_picture,
     )
 
     # === check arguments
@@ -381,8 +392,15 @@ def _mesolve(
     assert_method_supported(method, integrator_constructors.keys())
     integrator_constructor = integrator_constructors[type(method)]  # ty: ignore
 
-    # === check gradient is supported
+    # === check gradient and options are supported
     method.assert_supports_gradient(gradient)
+    if options.interaction_picture and (
+        not isinstance(method, Tsit5 | Dopri5 | Dopri8) or options.vectorized
+    ):
+        raise ValueError(
+            'Option `interaction_picture=True` is only supported by the methods'
+            ' `Tsit5`, `Dopri5` and `Dopri8`, with `vectorized=False`.'
+        )
 
     # === init integrator
     integrator = integrator_constructor(

@@ -11,6 +11,7 @@ from ..systems import (
     dense_ocavity,
     dia_nojump_cavity,
     dia_ocavity,
+    dia_odriven_cavity,
     otdqubit,
 )
 
@@ -68,3 +69,6 @@ class TestMESolveAdaptiveGPUPaths(IntegratorTester):
 
     def test_correctness_no_jump_ops(self):
         self._test_correctness(dia_nojump_cavity, Tsit5())
+
+    def test_correctness_interaction_picture(self):
+        self._test_correctness(dia_odriven_cavity, Tsit5(), interaction_picture=True)

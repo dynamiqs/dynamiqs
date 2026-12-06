@@ -23,6 +23,7 @@ class Options(eqx.Module):
     nmaxclick: int = 10_000
     vectorized: bool = False
     assume_hermitian: bool = True
+    interaction_picture: bool = False
 
     def __init__(
         self,
@@ -35,6 +36,7 @@ class Options(eqx.Module):
         nmaxclick: int = 10_000,
         vectorized: bool = False,
         assume_hermitian: bool = True,
+        interaction_picture: bool = False,
     ):
         self.save_states = save_states
         self.save_propagators = save_propagators
@@ -44,6 +46,7 @@ class Options(eqx.Module):
         self.nmaxclick = nmaxclick
         self.vectorized = vectorized
         self.assume_hermitian = assume_hermitian
+        self.interaction_picture = interaction_picture
 
         # make `save_extra` a valid Pytree with `Partial`
         self.save_extra = jtu.Partial(save_extra) if save_extra is not None else None
@@ -73,6 +76,7 @@ class Options(eqx.Module):
             nmaxclick=self.nmaxclick,
             vectorized=self.vectorized,
             assume_hermitian=self.assume_hermitian,
+            interaction_picture=self.interaction_picture,
         )
 
 
@@ -93,6 +97,7 @@ def check_options(options: Options, solver_name: str):
             'save_extra',
             'vectorized',
             'assume_hermitian',
+            'interaction_picture',
         ),
         'sepropagator': ('save_propagators', 'progress_meter', 't0', 'save_extra'),
         'mepropagator': (
