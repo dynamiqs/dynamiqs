@@ -9,6 +9,7 @@ from typing import cast
 
 import diffrax as dx
 import equinox as eqx
+import equinox.internal as eqxi
 import jax
 import jax.numpy as jnp
 import jax.tree_util as jtu
@@ -246,6 +247,35 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
                 )
                 stepsize_controller = eqx.tree_at(
                     get_dtmax, stepsize_controller, dtmax, is_leaf=lambda x: x is None
+                )
+
+            # === end the solve just before a jump at t1
+            # For a jump at t1 or one ULP before, Diffrax stops without saving at t1
+            # and the state saved there stays `inf` (diffrax issue #791). So the solve
+            # ends one ULP before such a jump, and the later save times move onto this
+            # end. This also avoids the steps Diffrax rejects before such a jump (74
+            # steps against 16 on a two-bin pwc ending at the last save time).
+            # To remove once Diffrax fixes both: the strict xfail
+            # `test_diffrax_saves_at_jump_at_t1` then fails. Raise the `diffrax` lower
+            # bound, then remove this block, its counterpart in `event_integrator.py`
+            # and that test.
+            if not self.fixed_step and self.discontinuity_ts.size > 0:
+                jump_ts = self.discontinuity_ts
+                t1_value = jax.lax.stop_gradient(t1)
+                at_end = (jump_ts >= eqxi.prevbefore(t1_value)) & (jump_ts <= t1_value)
+                # a solve that starts in the last ULP would otherwise end before t0
+                at_end = at_end & (jump_ts > t0)
+                end = jnp.min(jnp.where(at_end, eqxi.prevbefore(jump_ts), t1_value))
+                t1 = t1 + jax.lax.stop_gradient(end - t1)
+                is_sub = lambda x: isinstance(x, dx.SubSaveAt)
+                saveat = eqx.tree_at(
+                    lambda s: [
+                        sub.ts
+                        for sub in jtu.tree_leaves(s.subs, is_leaf=is_sub)
+                        if sub.ts is not None
+                    ],
+                    saveat,
+                    replace_fn=lambda ts: jnp.minimum(ts, t1),
                 )
 
             # === jit the vector field: Diffrax and the unrolled solvers evaluate it
