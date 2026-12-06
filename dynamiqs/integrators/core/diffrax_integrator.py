@@ -40,6 +40,7 @@ from ...utils.general import expect, lindbladian_sparsedia_terms
 from ...utils.vectorization import slindbladian, unvectorize, vectorize
 from .abstract_integrator import BaseIntegrator
 from .error_norm import error_norm
+from .interaction_picture import frame_diagonal, from_frame, to_frame
 from .interfaces import AbstractTimeInterface, MEInterface, SEInterface, SolveInterface
 from .jump_clip_controller import JumpClipController
 from .save_mixin import AbstractSaveMixin, PropagatorSaveMixin, SolveSaveMixin
@@ -488,6 +489,9 @@ class MESolveDiffraxIntegrator(
             L, H = self.L(t), self.H(t)
             return slindbladian(H, L) @ y
 
+        if self.options.interaction_picture:
+            return self._interaction_picture_terms()
+
         implicit = isinstance(self.diffrax_solver, dx.AbstractImplicitSolver)
         if self.options.vectorized:
             vector_field = vector_field_vec
@@ -499,6 +503,30 @@ class MESolveDiffraxIntegrator(
             vector_field = vector_field_unvec_standard
 
         return dx.ODETerm(vector_field)
+
+    def _interaction_picture_terms(self) -> dx.AbstractTerm:
+        # the Lindblad term with H -> H_I - D and L -> L_I, that is A_I + iD and
+        # B_I - iD for A = -iH - LdL/2 and B = iH - LdL/2
+        d = frame_diagonal(self.H, self.t0)
+        fused = self._are_operators_sparsedia()
+
+        def vector_field(t, y, _):  # noqa: ANN001, ANN202
+            L, H = self.L(t), self.H(t)
+            half_LdL = 0.5 * sum([_L.dag() @ _L for _L in L])
+            operators = [-1j * H - half_LdL, 1j * H - half_LdL, *L]
+            shifts = [1j, -1j, *[0.0] * len(L)]
+            A, B, *L = to_frame(operators, shifts, d, t - self.t0)
+            if fused:
+                return lindbladian_sparsedia_terms(A, B, L, y)
+            if self.options.assume_hermitian:
+                tmp = A @ y + 0.5 * sum([_L @ y @ _L.dag() for _L in L])
+                return tmp + tmp.dag()
+            return A @ y + y @ B + sum([_L @ y @ _L.dag() for _L in L])
+
+        return dx.ODETerm(vector_field)
+
+    def _from_frame(self, t: Scalar, y: PyTree) -> PyTree:
+        return from_frame(y, frame_diagonal(self.H, self.t0), t - self.t0)
 
     def _are_operators_sparsedia(self) -> bool:
         # whether H(t), the jump operators and the state allow the fused Lindbladian
@@ -534,11 +562,15 @@ class MESolveDiffraxIntegrator(
         # instead of at each step
         if self.options.vectorized:
             y = unvectorize(y)
+        if self.options.interaction_picture:
+            y = self._from_frame(t, y)
         return super().save(t, y)
 
     def postprocess_saved(self, saved: SolveSaved, ylast: PyTree) -> SolveSaved:
         if self.options.vectorized:
             ylast = unvectorize(ylast)
+        if self.options.interaction_picture:
+            ylast = self._from_frame(self.t1, ylast)
         return super().postprocess_saved(saved, ylast)
 
 

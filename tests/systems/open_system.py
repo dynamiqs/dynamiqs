@@ -41,6 +41,7 @@ class OpenSystem(System):
         save_extra: Callable[[Array, Array], PyTree] | None = None,
         vectorized: bool = False,
         assume_hermitian: bool = True,
+        interaction_picture: bool = False,
     ) -> Result:
         params = self.params_default if params is None else params
         H = self.H(params)
@@ -62,6 +63,7 @@ class OpenSystem(System):
             save_extra=save_extra,
             vectorized=vectorized,
             assume_hermitian=assume_hermitian,
+            interaction_picture=interaction_picture,
         )
 
 
@@ -138,6 +140,30 @@ class OCavity(OpenSystem):
 
     def hessian_expect(self, t: float) -> PyTree:
         return jax.hessian(self._expect)(self.params_default, t)
+
+
+class ODrivenCavity(OCavity):
+    # H = Δ a†a + ε (a + a†), L = √κ a: a coherent state stays coherent, with
+    # d(alpha)/dt = -(iΔ + κ/2) alpha - iε
+    class Params(NamedTuple):
+        delta: float
+        alpha0: float
+        kappa: float
+        eps: float = 0.0
+
+    def __init__(self, *, eps: float, **kwargs):
+        super().__init__(**kwargs)
+        self.eps = eps
+        self.params_default = self.params_default._replace(eps=eps)
+
+    def H(self, params: PyTree) -> QArray | TimeQArray:
+        a = dq.destroy(self.n, layout=self.layout)
+        return params.delta * a.dag() @ a + params.eps * (a + a.dag())
+
+    def _alpha(self, params: PyTree, t: float) -> Array:
+        rate = 1j * params.delta + 0.5 * params.kappa
+        alpha_ss = -1j * params.eps / rate
+        return alpha_ss + (params.alpha0 - alpha_ss) * jnp.exp(-rate * t)
 
 
 class MixedOCavity(OCavity):
@@ -255,6 +281,24 @@ dense_ocavity = OCavity(
 )
 dia_ocavity = OCavity(
     n=8, delta=1.0 * Hz, alpha0=0.5, kappa=1.0 * Hz, tsave=tsave, layout=dq.dia
+)
+dense_odriven_cavity = ODrivenCavity(
+    n=16,
+    delta=4.0 * Hz,
+    alpha0=0.5,
+    kappa=1.0 * Hz,
+    eps=1.0 * Hz,
+    tsave=tsave,
+    layout=dense,
+)
+dia_odriven_cavity = ODrivenCavity(
+    n=16,
+    delta=4.0 * Hz,
+    alpha0=0.5,
+    kappa=1.0 * Hz,
+    eps=1.0 * Hz,
+    tsave=tsave,
+    layout=dq.dia,
 )
 dense_nojump_cavity = NoJumpCavity(
     n=8, delta=1.0 * Hz, alpha0=0.5, tsave=tsave, layout=dense
