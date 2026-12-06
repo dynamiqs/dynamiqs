@@ -100,6 +100,12 @@ class _DiffraxTqdmProgressMeter(dx.TqdmProgressMeter):
         )
         return _TqdmCustom(total=100, unit='%', bar_format=bar_format)
 
+    @staticmethod
+    def _step_bar(bar: tqdm, progress: float | Array | np.ndarray) -> None:
+        # update already redraws at most every mininterval, so skip refresh
+        bar.n = round(100 * float(progress), 2)
+        bar.update(n=0)
+
 
 class TqdmProgressMeter(AbstractProgressMeter):
     """tqdm progress bar (default progress meter).
