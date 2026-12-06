@@ -16,6 +16,7 @@ from ...method import (
     Euler,
     Kvaerno3,
     Kvaerno5,
+    LyapunovGMRES,
     Method,
     TimeEvolution,
     Tsit5,
@@ -43,6 +44,7 @@ from ..core.diffrax_integrator import (
     steadystate_kvaerno5_integrator_constructor,
     steadystate_tsit5_integrator_constructor,
 )
+from ..core.lyapunov_gmres_integrator import SteadyStateGMRESIntegrator
 
 __all__ = ['steadystate']
 
@@ -82,7 +84,8 @@ def steadystate(
             operators for which the expectation value is computed.
         method: Method for the computation. Defaults to
             [`dq.method.TimeEvolution`][dynamiqs.method.TimeEvolution] (supported:
-            [`TimeEvolution`][dynamiqs.method.TimeEvolution]).
+            [`TimeEvolution`][dynamiqs.method.TimeEvolution],
+            [`LyapunovGMRES`][dynamiqs.method.LyapunovGMRES]).
         gradient: Algorithm used to compute the gradient. The default is
             method-dependent, refer to the documentation of the chosen method for more
             details.
@@ -107,11 +110,13 @@ def steadystate(
                     `exp_ops`.
                 - **`extra`** _(PyTree or None)_ - Extra data saved with
                     `save_extra()` if specified.
-                - **`infos`** _(PyTree)_ - Information on the resolution:
-                    `infos.converged` _(bool array of shape (...))_ is `True` if the
-                    convergence criterion of the method was met, `infos.time`
-                    _(array of shape (...))_ is the time at which the method stopped,
-                    and `infos.steps` holds the number of steps.
+                - **`infos`** _(PyTree)_ - Information on the resolution, which
+                    depends on the method. `infos.converged` _(bool array of shape
+                    (...))_ is `True` if the convergence criterion of the method was
+                    met. With `TimeEvolution`, `infos.time` _(array of shape (...))_
+                    is the time at which the method stopped, and `infos.steps` holds
+                    the number of steps. With `LyapunovGMRES`, `infos.niter` _(array
+                    of shape (...))_ is the number of GMRES cycles.
                 - **`method`** _(Method)_ - Method used.
                 - **`gradient`** _(Gradient)_ - Gradient used.
                 - **`options`** _(Options)_ - Options used.
@@ -258,6 +263,9 @@ def _steadystate(
     gradient: Gradient | None,
     options: Options,
 ) -> SteadyStateResult:
+    if isinstance(method, LyapunovGMRES):
+        return _gmres_steadystate(H, Ls, exp_ops, method, gradient, options)
+
     # === select integrator constructor
     method = cast(TimeEvolution, method)
     integrator_constructors = {
@@ -292,8 +300,38 @@ def _steadystate(
     return cast(SteadyStateResult, integrator.run())
 
 
-def _init_method(method: Method, H: TimeQArray) -> TimeEvolution:
-    assert_method_supported(method, [TimeEvolution])
+def _gmres_steadystate(
+    H: TimeQArray,
+    Ls: list[TimeQArray],
+    exp_ops: list[QArray] | None,
+    method: LyapunovGMRES,
+    gradient: Gradient | None,
+    options: Options,
+) -> SteadyStateResult:
+    # === check gradient is supported
+    method.assert_supports_gradient(gradient)
+
+    # === init integrator, from the maximally mixed state as initial guess
+    integrator = SteadyStateGMRESIntegrator(
+        ts=jnp.array([0.0, jnp.inf]),
+        y0=eye(*H.dims, layout=dense) / H.shape[-1],
+        method=method,
+        gradient=gradient,
+        result_class=SteadyStateResult,
+        options=options,
+        H=H,
+        Ls=Ls,
+        Es=exp_ops,
+    )
+
+    # === run integrator
+    return cast(SteadyStateResult, integrator.run())
+
+
+def _init_method(method: Method, H: TimeQArray) -> Method:
+    assert_method_supported(method, [TimeEvolution, LyapunovGMRES])
+    if isinstance(method, LyapunovGMRES):
+        return method
     method = cast(TimeEvolution, method)
 
     # === default to the maximally mixed state, which overlaps every steady state
