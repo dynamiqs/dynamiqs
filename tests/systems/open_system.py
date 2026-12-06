@@ -161,7 +161,7 @@ class MixedOCavity(OCavity):
         return self._mixture(super()._expect, params, t)
 
 
-class DrivenOCavity(OCavity):
+class RingupOCavity(OCavity):
     # `OCavity` with a drive eps (a + a^dag): a coherent state stays coherent, and its
     # amplitude relaxes to alpha_ss = -i eps / (i delta + kappa / 2)
     def __init__(self, *, eps: float, **kwargs):
@@ -279,9 +279,9 @@ dense_nojump_cavity = NoJumpCavity(
 dia_nojump_cavity = NoJumpCavity(
     n=8, delta=1.0 * Hz, alpha0=0.5, tsave=tsave, layout=dq.dia
 )
-dense_ringup_ocavity = DrivenOCavity(
+dense_ringup_ocavity = RingupOCavity(
     eps=3.0 * Hz,
-    n=32,
+    n=40,
     delta=1.0 * Hz,
     alpha0=0.0,
     kappa=1.0 * Hz,

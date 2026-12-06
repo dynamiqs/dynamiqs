@@ -554,12 +554,16 @@ class MESolveAdaptiveRouchonIntegrator(
             dt = t1 - t0
             propagator_low, propagator_high = self.make_nojump_propagators(t0, dt)
 
-            # low order, without normalization, so that the error estimate below
-            # includes the error of the normalization of the high order solution
+            # low order
             kraus_low = self._fixed_cls_low.build_kraus_map(
                 propagator_low, self.H, self.L, t0, dt
             )
-            rho_low = kraus_low(rho)
+            rho_low = (
+                unrotated_cholesky_normalize(kraus_low.S(), rho)
+                if self.method.normalize
+                else rho
+            )
+            rho_low = kraus_low(rho_low)
 
             # high order
             kraus_high = self._fixed_cls_high.build_kraus_map(
@@ -643,7 +647,7 @@ def unrotated_cholesky_normalize(S: QArray, rho: QArray) -> QArray:
     # Then T^{†(-1)} @ C = S^{-1/2}, with an error of order (S - I)^2. As C is
     # unitary, the scheme stays trace-preserving. We replace rho_k by
     #   M @ rho_k @ M^†, with M = T^{†(-1)} @ C.
-    T = jnp.linalg.cholesky(S.to_jax())  # T lower triangular
+    T = jnp.linalg.cholesky(S.to_jax())
     identity = jnp.eye(T.shape[-1], dtype=T.dtype)
     K = 0.5 * (T.conj().mT - T)
     C = jnp.linalg.solve(identity - 0.5 * K, identity + 0.5 * K)
