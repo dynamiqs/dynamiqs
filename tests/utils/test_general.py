@@ -295,6 +295,14 @@ def test_entropy_relative(a, b, x, y):
     assert qt_ket_dm == pytest.approx(dq_ket_dm, rel=1e-5, abs=1e-5)
     assert qt_dm_ket == pytest.approx(dq_dm_ket, rel=1e-5, abs=1e-5)
 
+    # --- sigma with a null eigenvalue, inside and outside the support of rho
+    rho = jnp.diag(jnp.array([0.5, 0.5, 0.0]))
+    sigma = jnp.diag(jnp.array([0.25, 0.75, 0.0]))
+    expected = (0.5 * jnp.log(2.0) + 0.5 * jnp.log(2.0 / 3.0)).item()
+    dq_val = dq.entropy_relative(rho, sigma).item()
+    assert dq_val == pytest.approx(expected, rel=1e-5, abs=1e-5)
+    assert dq.entropy_relative(rho, jnp.diag(jnp.array([1.0, 0.0, 0.0]))) == jnp.inf
+
     # === check batching
     b1, b2 = 3, 5
 

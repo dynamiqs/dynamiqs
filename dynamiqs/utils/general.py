@@ -1207,7 +1207,9 @@ def entropy_relative(rho: QArrayLike, sigma: QArrayLike) -> Array:
 
     # compute the inner expectation term E_i = Σ_j P_{ij} log s_j
     # by broadcasting log(nsvals) over the last axis of P and summing over j.
-    E = (P * jnp.expand_dims(jnp.log(nsvals), (-2))).sum(-1)  # shape (..., n)
+    # a null s_j with P_{ij} = 0 contributes 0, not 0 * (-inf) = nan.
+    PlogS = P * jnp.expand_dims(jnp.log(nsvals), (-2))
+    E = jnp.where(P == 0, 0, PlogS).sum(-1)  # shape (..., n)
 
     # implement the formula: S_i = r_i [ log r_i  -  E_i].
     terms = nrvals * (jnp.log(nrvals) - E)  # shape (..., n)
