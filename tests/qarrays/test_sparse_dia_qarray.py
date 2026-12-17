@@ -395,6 +395,34 @@ class TestSparseDIAQArray:
         assert out_dia.layout is dq.dia
         assert _allclose(out_dia.to_jax(), dC.expm().to_jax(), rtol=1e-4)
 
+    def test_squeeze(self):
+        # squeezing with axis=None or across matrix axes must materialize the
+        # matrix rather than squeezing the internal (..., ndiags, n) diagonals
+        for q in (
+            dq.sigmax(),
+            dq.sigmaz(),
+            dq.sigmaz().expand_dims(0),
+            dq.zeros(2, layout=dq.dia),
+        ):
+            s_out, d_out = q.squeeze(), q.asdense().squeeze()
+            assert isinstance(s_out, jax.Array)
+            assert isinstance(d_out, jax.Array)
+            assert jnp.array_equal(s_out, d_out)
+
+        z1 = dq.zeros(1, layout=dq.dia)
+        s_z1, d_z1 = z1.squeeze((-2, -1)), z1.asdense().squeeze((-2, -1))
+        assert isinstance(s_z1, jax.Array)
+        assert isinstance(d_z1, jax.Array)
+        assert jnp.array_equal(s_z1, d_z1)
+
+        # squeezing only a batch axis preserves the sparse diagonal layout
+        s = self.sparseA['batch_broadcast'].squeeze(1)
+        d = self.denseA['batch_broadcast'].squeeze(1)
+        assert isinstance(s, dq.QArray)
+        assert isinstance(d, dq.QArray)
+        assert s.layout is dq.dia
+        assert jnp.array_equal(s.to_jax(), d.to_jax())
+
 
 def _allclose(a, b, rtol=1e-05, atol=1e-08):
     return jnp.allclose(a, b, rtol=rtol, atol=atol)
