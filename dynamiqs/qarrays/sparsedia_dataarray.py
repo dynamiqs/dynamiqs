@@ -172,10 +172,7 @@ class SparseDIADataArray(DataArray):
     def squeeze(self, axis: int | tuple[int, ...] | None = None) -> DataArray | Array:
         # return array if last two dimensions are modified, DataArray otherwise
         if in_last_two_dims(axis, self.ndim):
-            if include_last_two_dims(axis, self.ndim):
-                return self.diags.squeeze(axis)
-            else:
-                return self.to_jax().squeeze(axis)
+            return self.to_jax().squeeze(axis)
         else:
             diags = self.diags.squeeze(axis)
             return replace(self, diags=diags)
