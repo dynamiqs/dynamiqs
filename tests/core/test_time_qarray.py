@@ -166,6 +166,11 @@ class TestCallableTimeQArray:
         x = x.conj()
         assert_equal(x(1.0), [[1 - 1j, 2 - 2j], [3 - 3j, 4 - 4j]])
 
+    def test_dag(self):
+        f = lambda t: t * asqarray(jnp.array([[1 + 1j, 2 + 2j], [3 + 3j, 4 + 4j]]))
+        x = timecallable(f).dag()
+        assert_equal(x(1.0), [[1 - 1j, 3 - 3j], [2 - 2j, 4 - 4j]])
+
     def test_neg(self):
         x = -self.x
         assert_equal(x(0.0), [[0, 0], [0, 0]])
