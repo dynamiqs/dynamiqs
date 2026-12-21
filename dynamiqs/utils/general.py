@@ -1147,6 +1147,11 @@ def entropy_relative(rho: QArrayLike, sigma: QArrayLike) -> Array:
     Returns:
         (array of shape (...)): Real-valued quantum relative entropy.
 
+    Warning:
+        Eigenvalues below $n\epsilon$ are treated as null, with $\epsilon$ the machine
+        precision of the data type. The result is infinite if the weight of $\rho$
+        outside the support of $\sigma$ exceeds the same threshold.
+
     Examples:
         State with respect to itself:
         >>> rho = dq.fock_dm(2, 0)  # |0><0|
@@ -1200,24 +1205,26 @@ def entropy_relative(rho: QArrayLike, sigma: QArrayLike) -> Array:
     # up to a global conjugation, and taking |·|^2 removes that phase anyway.
     P = jnp.abs(rvecs.mT @ svecs.conj()) ** 2  # shape (..., n, n)
 
-    # clip tiny negative eigenvalues (from Hermitian eigensolvers) to 0.
-    # this preserves positivity and prevents spurious log of negative numbers.
-    nrvals = jnp.where(rvals < 0, 0, rvals)
-    nsvals = jnp.where(svals < 0, 0, svals)
+    # a null eigenvalue comes out of the eigensolver as a rounding error of either
+    # sign, so the supports of rho and sigma are defined up to a tolerance. Null
+    # eigenvalues are replaced by 1 before the log, which keeps the gradient finite.
+    tol = rvals.shape[-1] * jnp.finfo(rvals.dtype).eps
+    rpos = rvals > tol
+    snull = svals <= tol
+    nrvals = jnp.where(rpos, rvals, 1)
+    nsvals = jnp.where(snull, 1, svals)
 
-    # compute the inner expectation term E_i = Σ_j P_{ij} log s_j
-    # by broadcasting log(nsvals) over the last axis of P and summing over j.
-    # a null s_j with P_{ij} = 0 contributes 0, not 0 * (-inf) = nan.
-    PlogS = P * jnp.expand_dims(jnp.log(nsvals), (-2))
-    E = jnp.where(P == 0, 0, PlogS).sum(-1)  # shape (..., n)
+    # E_i = Σ_j P_{ij} log s_j, summed over the support of sigma
+    E = (P * jnp.log(nsvals)[..., None, :]).sum(-1)  # shape (..., n)
 
-    # implement the formula: S_i = r_i [ log r_i  -  E_i].
-    terms = nrvals * (jnp.log(nrvals) - E)  # shape (..., n)
+    # S = Σ_i r_i (log r_i - E_i), summed over the support of rho
+    S = jnp.where(rpos, nrvals * (jnp.log(nrvals) - E), 0).sum(-1)  # shape (...)
 
-    # sum and replace NaNs from 0*inf with 0, keep ±inf for support mismatches.
-    return jnp.nan_to_num(terms, posinf=jnp.inf, neginf=-jnp.inf).sum(
-        -1
-    )  # shape (...,)
+    # weight of rho outside the support of sigma: Σ_i r_i Σ_{j, s_j = 0} P_{ij}
+    outside = (P * snull[..., None, :]).sum(-1)  # shape (..., n)
+    weight = jnp.where(rpos, rvals * outside, 0).sum(-1)  # shape (...)
+
+    return jnp.where(weight > tol, jnp.inf, S)
 
 
 def bloch_coordinates(x: QArrayLike) -> Array:
