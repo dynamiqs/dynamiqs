@@ -7472,6 +7472,13 @@ progress bar getting stuck when using single precision.</p>
 
 <details class="warning"  open >
   <summary>Warning</summary>
+  <p>On GPU, the eigendecomposition of some initial density matrices returns NaN
+(<a href="https://github.com/jax-ml/jax/issues/32641">jax-ml/jax#32641</a>), and the
+solver then raises an error.</p>
+</details>  
+
+<details class="warning"  open >
+  <summary>Warning</summary>
   <p>The low-rank method is more sensitive to time-step error. If the accuracy does
 not improve when increasing the <code>rank</code>, consider tightening the tolerances of
 the chosen <code>ode_method</code>.</p>
