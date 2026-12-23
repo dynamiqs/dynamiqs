@@ -95,10 +95,10 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: jax_cache
-          key: jax-${{ steps.week.outputs.week }}-${{ github.run_id }}
+          key: jax-v2-${{ steps.week.outputs.week }}-${{ github.run_id }}
           restore-keys: |
-            jax-${{ steps.week.outputs.week }}-
-            ${{ github.event_name == 'pull_request' && 'jax-' || '' }}
+            jax-v2-${{ steps.week.outputs.week }}-
+            ${{ github.event_name == 'pull_request' && 'jax-v2-' || '' }}
 
       - name: Run tests (shard ${{ matrix.group }}/12)
         run: uv run task test --splits 12 --group ${{ matrix.group }} --splitting-algorithm least_duration
@@ -129,21 +129,28 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: jax_cache
-          key: jax-${{ steps.week.outputs.week }}-${{ github.run_id }}
-          restore-keys: jax-${{ steps.week.outputs.week }}-
+          key: jax-v2-${{ steps.week.outputs.week }}-${{ github.run_id }}
+          restore-keys: jax-v2-${{ steps.week.outputs.week }}-
 
-      - name: Add the new entries of all the shards
+      - name: Download the new entries of all the shards
         uses: actions/download-artifact@v8
         with:
           pattern: jax-cache-*
-          path: jax_cache
-          merge-multiple: true
+          path: jax_cache_shards
+
+      # Several shards compile the same program, to different bytes under the same
+      # name. `merge-multiple` extracts the artifacts concurrently, which mixes them,
+      # so the entries are copied one at a time.
+      - name: Add the new entries of all the shards
+        run: |
+          mkdir -p jax_cache
+          find jax_cache_shards -type f -name '*-cache' -exec cp {} jax_cache/ \;
 
       - name: Save the JAX compilation cache
         uses: actions/cache/save@v6
         with:
           path: jax_cache
-          key: jax-${{ steps.week.outputs.week }}-${{ github.run_id }}
+          key: jax-v2-${{ steps.week.outputs.week }}-${{ github.run_id }}
 
   doctest-code:
     runs-on: ubuntu-latest
