@@ -452,9 +452,9 @@ class DSSESolveEulerMayuramaIntegrator(DSSEFixedStepIntegrator):
 
 
 def cholesky_normalize_ket(T: Array, psi: QArray) -> Array:
-    # See comment of `cholesky_normalize()`, T is the lower triangular factor of S.
-    # For a ket we compute ~M @ psi = M @ T^{†(-1)} @ psi, so we directly replace psi by
-    # T^{†(-1)} @ psi.
+    # See comment of `cholesky_factor_normalize()`, T is the lower triangular factor
+    # of S. For a ket we compute ~M @ psi = M @ T^{†(-1)} @ psi, so we directly
+    # replace psi by T^{†(-1)} @ psi.
 
     _psi = psi.to_jax()[:, 0]  # (n, 1) -> (n,)
     # solve T^† @ x = psi => x = T^{†(-1)} @ psi
@@ -468,7 +468,7 @@ def rouchon1_kraus(
 ) -> tuple[QArray, Array | None]:
     # No-jump Kraus operator M0 = I - (iH + 0.5 Σ L† @ L) dt and, if the scheme is
     # normalized, lower triangular Cholesky factor T of S = M0† @ M0 + Σ L† @ L dt
-    # (see comment of `cholesky_normalize()`).
+    # (see comment of `cholesky_factor_normalize()`).
     LdL = sum(_L.dag() @ _L for _L in L)
     M0 = eye_like(H) - (1j * H + 0.5 * LdL) * dt
     if not normalize:
@@ -621,8 +621,8 @@ class DSMESolveRouchon1Integrator(
         #   MdY = I - (iH + 0.5 Ld @ L) dt + sqrt(self.eta) * dY * Lm
         #   M1 = sqrt(1 - eta) * L sqrt(dt)
         #
-        # See comment of `cholesky_normalize()` for the normalisation (computed for the
-        # "average" Kraus operator).
+        # See comment of `cholesky_factor_normalize()` for the normalisation (computed
+        # for the "average" Kraus operator).
 
         rho = y.state
         dW = dX
