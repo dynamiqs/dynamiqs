@@ -27,7 +27,9 @@ dependencies = [
     # and 0.5.3 and older fail the Hessian test of mesolve on GPU
     "jax>=0.10.2",
     "jaxtyping>=0.2.33",  # older releases fail to import
-    "diffrax>=0.7.2", # for complex support (0.5.0), progress meter (0.5.1), `ClipStepSizeController` as an adaptive controller (0.7.1), fixed `VeryChord` divergence check for implicit solvers (0.7.2)
+    # diffrax<0.8 because dynamiqs works around several Diffrax issues: run the tests on a
+    # new minor release before allowing it
+    "diffrax>=0.7.2,<0.8", # for complex support (0.5.0), progress meter (0.5.1), `ClipStepSizeController` as an adaptive controller (0.7.1), fixed `VeryChord` divergence check for implicit solvers (0.7.2)
     "equinox>=0.13.3",  # for JAX 0.10 support
     "optimistix", # for typing of root-finding in Event method
     "pillow>=9.3",  # for Python 3.11 wheels
