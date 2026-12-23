@@ -1,5 +1,8 @@
+import jax
+import jax.numpy as jnp
 import pytest
 
+import dynamiqs as dq
 from dynamiqs.method import EulerJump
 
 from ..order import TEST_LONG
@@ -43,3 +46,25 @@ class TestJSMESolve(StochasticTester):
     @pytest.mark.parametrize('method', _METHODS)
     def test_reject_wrong_rate(self, method):
         self._test_reject_wrong_rate(qnd_qubit, method)
+
+
+@pytest.mark.run(order=TEST_LONG)
+def test_euler_jump_gradient_from_ground():
+    # the click probability is exactly zero at t=0 when starting from |g>
+    def mean_sz(omega, gradient=None):
+        res = dq.jsmesolve(
+            0.5 * omega * dq.sigmax(),
+            [dq.sigmam()],
+            thetas=[0.0],
+            etas=[1.0],
+            rho0=dq.ground(),
+            tsave=jnp.linspace(0.0, 1.0, 11),
+            keys=jax.random.split(jax.random.key(0), 4),
+            exp_ops=[dq.sigmaz()],
+            method=EulerJump(dt=1e-2),
+            gradient=gradient,
+        )
+        return res.expects[:, 0, -1].real.mean()
+
+    forward_grad = jax.jacfwd(mean_sz)(3.0, dq.gradient.Forward())
+    assert jnp.allclose(jax.grad(mean_sz)(3.0), forward_grad, rtol=1e-4)

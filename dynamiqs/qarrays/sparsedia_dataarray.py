@@ -20,11 +20,11 @@ from .dataarray import (
     in_last_two_dims,
     include_last_two_dims,
     key_touches_last_two_dims,
+    squeezable_batch_axes,
 )
 from .dense_dataarray import DenseDataArray
 from .layout import Layout, dia
 from .sparsedia_primitives import (
-    add_sparsedia_sparsedia,
     and_sparsedia_sparsedia,
     broadcast_sparsedia,
     matmul_array_sparsedia,
@@ -36,6 +36,7 @@ from .sparsedia_primitives import (
     reshape_sparsedia,
     shape_sparsedia,
     sparsedia_to_array,
+    sum_sparsedia,
     trace_sparsedia,
     transpose_sparsedia,
 )
@@ -170,12 +171,13 @@ class SparseDIADataArray(DataArray):
             return replace(self, diags=diags)
 
     def squeeze(self, axis: int | tuple[int, ...] | None = None) -> DataArray | Array:
+        # `axis=None` only modifies the last two dimensions if one has size 1
+        if axis is None and 1 not in self.shape[-2:]:
+            axis = squeezable_batch_axes(self.shape)
+
         # return array if last two dimensions are modified, DataArray otherwise
         if in_last_two_dims(axis, self.ndim):
-            if include_last_two_dims(axis, self.ndim):
-                return self.diags.squeeze(axis)
-            else:
-                return self.to_jax().squeeze(axis)
+            return self.to_jax().squeeze(axis)
         else:
             diags = self.diags.squeeze(axis)
             return replace(self, diags=diags)
@@ -293,8 +295,8 @@ class SparseDIADataArray(DataArray):
             return self
 
         if isinstance(y, SparseDIADataArray):
-            offsets, diags = add_sparsedia_sparsedia(
-                self.offsets, self.diags, y.offsets, y.diags
+            offsets, diags = sum_sparsedia(
+                [(self.offsets, self.diags), (y.offsets, y.diags)]
             )
             return replace(self, offsets=offsets, diags=diags)
         elif isinstance(y, DenseDataArray):

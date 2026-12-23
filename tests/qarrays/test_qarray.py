@@ -89,3 +89,24 @@ def test_arithmetic_between_two_qarrays_still_raises(x, layout):
         1 / x
     with pytest.raises(NotImplementedError):
         x**2
+
+
+@pytest.mark.parametrize(
+    ('q', 'axis', 'keeps_qarray'),
+    [
+        (dq.sigmax(), None, True),
+        (dq.stack([dq.sigmaz(), 2 * dq.sigmaz()]).expand_dims(1), None, True),
+        (dq.zeros(1), None, False),
+        (dq.zeros(1), (-2, -1), False),
+    ],
+    ids=['matrix', 'size_one_batch_axis', 'size_one_matrix', 'matrix_axes'],
+)
+def test_squeeze(layout, q, axis, keeps_qarray):
+    # `squeeze()` returns an array only if it removes a matrix axis, which
+    # `axis=None` does only for a matrix dimension of size 1
+    q = dq.asqarray(q, layout=layout)
+    out = q.squeeze(axis)
+    assert isinstance(out, dq.QArray) is keeps_qarray
+    if keeps_qarray:
+        assert out.layout is layout
+    assert jnp.array_equal(dq.to_jax(out), jnp.squeeze(q.to_jax(), axis))
