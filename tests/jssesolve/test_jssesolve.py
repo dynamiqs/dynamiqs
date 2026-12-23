@@ -126,3 +126,27 @@ def test_event_integer_save_times():
     expected = solve(jnp.arange(3.0))
     assert jnp.allclose(result.states.to_jax(), expected.states.to_jax())
     assert jnp.allclose(result.extra, expected.extra)
+
+
+@pytest.fixture
+def _double_precision():
+    prev_x64 = jax.config.read('jax_enable_x64')
+    dq.set_precision('double')
+    yield
+    dq.set_precision('double' if prev_x64 else 'single')
+
+
+@pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.usefixtures('_double_precision')
+def test_event_single_precision_save_times():
+    # the times of the drive are in double precision, unlike the save times
+    H = dq.pwc([0.0, 1.0, 2.0], [1.0, 2.0], dq.sigmax())
+    keys = jax.random.split(jax.random.key(0), 2)
+    method = dq.method.Event(dtmax=0.1)
+    solve = lambda tsave: dq.jssesolve(
+        H, [dq.sigmam()], dq.fock(2, 0), tsave, keys, method=method
+    )
+
+    states = solve(jnp.arange(3, dtype=jnp.float32)).states.to_jax()
+
+    assert jnp.allclose(states, solve(jnp.arange(3.0)).states.to_jax())
