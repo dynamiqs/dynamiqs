@@ -37,6 +37,12 @@ def test_unvectorize(x, y):
 
 
 @pytest.mark.run(order=TEST_INSTANT)
+def test_unvectorize_keeps_dims():
+    rho = dq.tensor(dq.fock_dm(2, 0), dq.fock_dm(3, 1))
+    assert dq.unvectorize(dq.vectorize(rho)).dims == (2, 3)
+
+
+@pytest.mark.run(order=TEST_INSTANT)
 def test_spre(x, y):
     # check that no error is raised while tracing the function
     jax.jit(dq.spre)(x)

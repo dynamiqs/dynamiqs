@@ -22,6 +22,7 @@ from ..time_qarray import (
     PWCTimeQArray,
     SummedTimeQArray,
     TimeQArray,
+    _unclipped,
 )
 
 
@@ -60,6 +61,11 @@ def ispwc(x: TimeQArray) -> bool:
         return all(ispwc(timeqarray) for timeqarray in x.timeqarrays)
     else:
         return False
+
+
+def isconstant(*xs: TimeQArray) -> bool:
+    # check if all timeqarrays are constant and not clipped in time
+    return all(isinstance(x, ConstantTimeQArray) and _unclipped(x) for x in xs)
 
 
 def catch_xla_runtime_error(func: Callable) -> Callable:

@@ -604,8 +604,8 @@ def cholesky_normalize(S: QArray, rho: QArray) -> QArray:
     #                   = S^{†(-1/2)} @ S @ S^{-1/2}
     #                   = I
     # To (i) keep sparse matrices and (ii) have a generic implementation that also
-    # works for time-dependent systems, we use a Cholesky decomposition at each step
-    # instead of computing S^{-1/2} explicitly. We write S = T @ T^† with T lower
+    # works for time-dependent systems, we use a Cholesky decomposition of S instead of
+    # computing S^{-1/2} explicitly. We write S = T @ T^† with T lower
     # triangular, and we replace
     #   Mk by ~Mk = Mk @ S^{-1/2}
     # such that
@@ -615,7 +615,11 @@ def cholesky_normalize(S: QArray, rho: QArray) -> QArray:
     # In practice we directly replace rho_k by T^{†(-1)} @ rho_k @ T^{-1} instead of
     # computing all ~Mks.
 
-    T = jnp.linalg.cholesky(S.to_jax())  # T lower triangular
+    return cholesky_factor_normalize(jnp.linalg.cholesky(S.to_jax()), rho)
+
+
+def cholesky_factor_normalize(T: jax.Array, rho: QArray) -> QArray:
+    # Same as `cholesky_normalize()`, from the lower triangular factor T of S.
     dims = rho.dims
     layout = rho.layout
 

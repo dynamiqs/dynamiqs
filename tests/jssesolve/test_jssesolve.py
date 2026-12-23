@@ -88,3 +88,17 @@ def test_euler_jump_driven_qubit():
 
     assert jnp.allclose(trajectory_norms(solve(3.0)), 1.0, atol=1e-5)
     assert jnp.allclose(jax.grad(mean_sz)(3.0), jax.jacfwd(mean_sz)(3.0), rtol=1e-4)
+
+
+@pytest.mark.run(order=TEST_LONG)
+def test_event_final_state_normalized():
+    a = dq.destroy(6)
+    H = 0.5 * (a + a.dag())
+    psi0 = dq.basis(6, 0)
+    tsave = jnp.linspace(0.0, 2.0, 2)
+    keys = jax.random.split(jax.random.key(42), 8)
+
+    res = dq.jssesolve(
+        H, [a], psi0, tsave, keys=keys, method=_event(False), save_states=False
+    )
+    assert jnp.allclose(res.final_state.norm(), 1.0, atol=1e-5)
