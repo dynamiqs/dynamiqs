@@ -817,7 +817,7 @@ class CallableTimeQArray(TimeQArray):
 
     @property
     def mT(self) -> TimeQArray:
-        f = jtu.Partial(lambda t: self.f(t).mT)
+        f = BatchedCallable(lambda t: self.f(t).mT)
         return replace(self, f=f)
 
     @property
