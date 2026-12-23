@@ -85,6 +85,8 @@ Description: Color theme of the Dynamiqs documentation
   --md-default-bg-color-base: 50, 52, 57;
   --md-default-bg-color: rgb(var(--md-default-bg-color-base));  --md-default-bg-header-color: rgb(62, 66, 72);
   --md-code-bg-color: var(--md-default-bg-header-color);
+  --md-code-bg-color--light: rgba(62, 66, 72, 0.9);
+  --md-code-bg-color--lighter: rgba(62, 66, 72, 0.54);
 
 
   /* Primary font color */

@@ -78,8 +78,8 @@ def steadystate(
 
     Args:
         H (qarray-like or constant timeqarray of shape (...H, n, n)): Hamiltonian.
-        jump_ops (list of qarray-like or constant timeqarray, each of shape
-            (...Lk, n, n)): List of jump operators, must not be empty.
+        jump_ops (list of qarray-like or constant timeqarray, each (...Lk, n, n)):
+            List of jump operators, must not be empty.
         exp_ops (list of qarray-like, each of shape (n, n), optional): List of
             operators for which the expectation value is computed.
         method: Method for the computation. Defaults to

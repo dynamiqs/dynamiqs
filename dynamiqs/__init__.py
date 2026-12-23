@@ -1,10 +1,9 @@
 from . import plot, random
 from .helpers import *
 from .integrators import *
-from .options import *
 from .progress_meter import *
 from .qarrays import *
-from .qarrays.layout import dense, dia
+from .qarrays.layout import *
 from .result import *
 from .time_qarray import *
 from .utils import *
