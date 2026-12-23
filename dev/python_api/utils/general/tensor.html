@@ -5730,6 +5730,8 @@
       
         
       
+        
+      
     
     
     
@@ -5870,6 +5872,33 @@
     
   
   set_layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../global_settings/set_composite.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  set_composite
 
     
   </span>
@@ -7360,7 +7389,7 @@
 
 
 </h1>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">tensor</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">QArrayLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QArray</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">tensor</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">QArrayLike</span><span class="p">,</span> <span class="n">composite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QArray</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -7376,6 +7405,10 @@ operators.</p>
 <li><span class="arithmatex">\((..., n, n)\)</span> with <span class="arithmatex">\(n=\prod_k n_k\)</span> if all input qarrays are density matrices or
   operators with shape <span class="arithmatex">\((..., n_k, n_k)\)</span>.</li>
 </ul>
+<p>If <code>composite</code> is <code>True</code>, the tensor product of operators is stored as its factors
+<span class="arithmatex">\(A_1\otimes\dots\otimes A_N\)</span>, and the <span class="arithmatex">\(n\times n\)</span> matrix is never built. Such a
+composite qarray behaves exactly like the full matrix, and the solvers apply it to
+a state mode by mode. Kets and bras are always stored as full vectors.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -7386,6 +7419,16 @@ operators.</p>
         –
         <div class="doc-md-description">
           <p>Variable length argument list of kets, bras, density matrices or operators.</p>
+        </div>
+      </li>
+      <li class="doc-section-item field-body">
+          <b><code>composite</code></b>
+        –
+        <div class="doc-md-description">
+          <p>Whether to store a tensor product of operators as its factors
+(<code>True</code>, <code>False</code> or <code>None</code>). If <code>False</code>, the result is a full matrix, even if
+an input is composite. If <code>None</code>, uses the default set by
+<a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_composite&lt;/span&gt;" href="../global_settings/set_composite.html#dynamiqs.utils.global_settings.set_composite"><code>dq.set_composite()</code></a>.</p>
         </div>
       </li>
   </ul>
@@ -7408,6 +7451,10 @@ the input qarrays.</p>
     <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">psi</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">dq</span><span class="o">.</span><span class="n">fock</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dq</span><span class="o">.</span><span class="n">fock</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">dq</span><span class="o">.</span><span class="n">fock</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">psi</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(60, 1)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">H</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">dq</span><span class="o">.</span><span class="n">number</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">dq</span><span class="o">.</span><span class="n">number</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span> <span class="n">composite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">H</span>
+<span class="go">CompositeQArray: shape=(12, 12), dims=(3, 4), dtype=complex64, layout=dia, n_terms=1</span>
+<span class="go">  term[0]: coeff=1.0, op_dims=((3,), (4,))</span>
 </code></pre></div>
 
 
