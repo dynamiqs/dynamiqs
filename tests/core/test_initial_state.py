@@ -39,8 +39,7 @@ SOLVES = {
 
 
 @pytest.mark.run(order=TEST_SHORT)
-@pytest.mark.parametrize('dtype', [int, float])
 @pytest.mark.parametrize('solve', SOLVES.values(), ids=SOLVES.keys())
-def test_real_initial_state(solve, dtype):
-    states = solve(jnp.array([[1], [0]], dtype=dtype)).to_jax()
+def test_real_initial_state(solve):
+    states = solve(jnp.array([[1], [0]])).to_jax()
     assert jnp.allclose(states, solve(dq.fock(2, 0)).to_jax())

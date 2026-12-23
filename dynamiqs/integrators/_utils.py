@@ -48,10 +48,8 @@ def astimeqarray(x: QArrayLike | TimeQArray, argname: str) -> TimeQArray:
 
 
 def asinitialstate(x: QArrayLike) -> QArray:
-    # the state is complex during the solve, so it must be from the start
-    x = asqarray(x)
-    is_complex = jnp.issubdtype(x.dtype, jnp.complexfloating)
-    return x if is_complex else x * jnp.ones((), cdtype())
+    # the state has this dtype during the solve, so it must have it from the start
+    return asqarray(x) * jnp.ones((), cdtype())
 
 
 def ispwc(x: TimeQArray) -> bool:
