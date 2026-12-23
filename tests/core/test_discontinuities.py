@@ -152,6 +152,24 @@ def test_close_discontinuities_at_last_save_time(ulps):
     assert jnp.allclose(result.states.to_jax(), expected, atol=1e-5)
 
 
+@pytest.mark.run(order=TEST_SHORT)
+def test_short_bins_at_last_save_time():
+    # At a late time in single precision, each bin of the drive lasts 13 ULP: the solve
+    # must end before the last jump, not before all of them.
+    t0, nbins = 1e5, 200
+    edges = jnp.linspace(t0, t0 + 20.0, nbins + 1, dtype=jnp.float32)
+    H = dq.pwc(edges, jnp.full(nbins, 0.05), dq.sigmax())
+    tsave = jnp.linspace(t0, t0 + 20.0, 5, dtype=jnp.float32)
+    method = Tsit5(rtol=1e-3, atol=1e-3)
+
+    result = dq.sesolve(H, dq.fock(2, 0), tsave, method=method, progress_meter=False)
+
+    # the time between two jumps is only known to a few ULP: the tolerance is loose
+    theta = 0.05 * (tsave - t0)
+    expected = jnp.stack([jnp.cos(theta), -1j * jnp.sin(theta)], axis=-1)[..., None]
+    assert jnp.allclose(result.states.to_jax(), expected, atol=0.2)
+
+
 @pytest.fixture
 def _double_precision():
     prev_x64 = jax.config.read('jax_enable_x64')

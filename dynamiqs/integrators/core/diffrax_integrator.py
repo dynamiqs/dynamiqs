@@ -320,15 +320,19 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
                 jump_ts = jnp.asarray(self.discontinuity_ts, dtype)
                 jump_ts, start, t1_value = jax.lax.stop_gradient((jump_ts, t0, t1))
                 # Diffrax also moves a step that ends just before t1 onto t1, across a
-                # jump in between: look for jumps up to a few ULP before the end. A
-                # solve that starts in these last ULP must not end before t0.
-                eps = jnp.finfo(dtype).eps
+                # jump in between: end before the jumps of the last few ULP. Diffrax
+                # does so up to 100 ULP before t1, but the time after the new end is not
+                # integrated, so the window is kept short. A solve that starts in these
+                # last ULP must not end before t0.
+                window = t1_value - 8 * jnp.finfo(dtype).eps * jnp.abs(t1_value)
                 at_end = lambda end: (
-                    (jump_ts >= end - 8 * eps * jnp.abs(end))
+                    (jump_ts >= jnp.minimum(window, eqxi.prevbefore(end)))
                     & (jump_ts <= end)
                     & (jump_ts > start)
                 )
-                # another jump can lie just before the new end: move it again
+                # Another jump can lie just before the new end: move it again. Before
+                # the window, only a jump at most one ULP away counts: with short bins,
+                # the end would otherwise move back to t0.
                 end = jax.lax.while_loop(
                     lambda end: jnp.any(at_end(end)),
                     lambda end: jnp.min(
