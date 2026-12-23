@@ -18,7 +18,7 @@ from ._checks import check_shape, check_times
 from ._utils import cdtype, concatenate_sort, obj_type_str
 from .qarrays.layout import Layout, dia, promote_layouts
 from .qarrays.qarray import QArray, QArrayLike, isqarraylike
-from .qarrays.utils import asqarray
+from .qarrays.utils import asqarray, sum_qarrays
 
 __all__ = ['TimeQArray', 'constant', 'modulated', 'pwc', 'timecallable']
 
@@ -947,8 +947,8 @@ class SummedTimeQArray(TimeQArray):
         )
 
     def __call__(self, t: RealScalarLike) -> QArray:
-        return self._prefactor(t)[..., None, None] * ft.reduce(
-            lambda x, y: x + y, [tqarray(t) for tqarray in self.timeqarrays]
+        return self._prefactor(t)[..., None, None] * sum_qarrays(
+            [tqarray(t) for tqarray in self.timeqarrays]
         )
 
     def _operator(self, t: RealScalarLike) -> QArray:

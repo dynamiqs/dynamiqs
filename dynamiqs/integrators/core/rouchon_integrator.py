@@ -18,11 +18,10 @@ from ...gradient import Forward, Gradient
 from ...method import Rouchon1, Rouchon2, Rouchon3
 from ...qarrays.layout import dense
 from ...qarrays.qarray import QArray
-from ...qarrays.utils import asqarray
+from ...qarrays.utils import asqarray, sum_qarrays
 from ...result import MESolveResult
 from ...time_qarray import TimeQArray
 from ...utils.operators import eye
-from .._utils import sum_qarrays
 from .diffrax_integrator import MESolveDiffraxIntegrator
 
 
