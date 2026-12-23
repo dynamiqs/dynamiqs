@@ -596,7 +596,7 @@ class MESolveAdaptiveRouchonIntegrator(
         return replace(stepsize_controller, step_ts=self.ts)
 
 
-def cholesky_normalize(S: QArray, rho: QArray) -> QArray:
+def cholesky_factor_normalize(T: jax.Array, rho: QArray) -> QArray:
     # To normalize the scheme, we compute
     #   S = sum_k Mk^† @ Mk
     # and replace
@@ -616,12 +616,6 @@ def cholesky_normalize(S: QArray, rho: QArray) -> QArray:
     #                       = I
     # In practice we directly replace rho_k by T^{†(-1)} @ rho_k @ T^{-1} instead of
     # computing all ~Mks.
-
-    return cholesky_factor_normalize(jnp.linalg.cholesky(S.to_jax()), rho)
-
-
-def cholesky_factor_normalize(T: jax.Array, rho: QArray) -> QArray:
-    # Same as `cholesky_normalize()`, from the lower triangular factor T of S.
     dims = rho.dims
     layout = rho.layout
 
@@ -638,7 +632,7 @@ def cholesky_factor_normalize(T: jax.Array, rho: QArray) -> QArray:
 
 
 def unrotated_cholesky_normalize(S: QArray, rho: QArray) -> QArray:
-    # The normalization of `cholesky_normalize()`, without its rotation.
+    # The normalization of `cholesky_factor_normalize()`, without its rotation.
     # T^{†(-1)} is not S^{-1/2}: it is S^{-1/2} @ W, with W a unitary close to the
     # identity, and W rotates the state at each step. When S is not diagonal (for
     # example with a drive), this rotation can be much larger than the scheme's own
