@@ -7,7 +7,7 @@ from dynamiqs.gradient import BackwardCheckpointed, Direct, Forward
 from dynamiqs.integrators.core.low_rank_integrator import _cholesky_qr2, expval_from_m
 from dynamiqs.method import Kvaerno5, LinearSolver, LowRank, Tsit5
 
-from ..integrator_tester import IntegratorTester
+from ..integrator_tester import GRADIENT_MAX_STEPS, IntegratorTester
 from ..order import TEST_INSTANT, TEST_LONG
 from ..systems import dense_ocavity, dia_ocavity, mixed_ocavity, otdqubit
 
@@ -25,11 +25,11 @@ def _double_precision():
     dq.set_precision('double' if prev_x64 else 'single')
 
 
-def _lowrank_method(system, linear_solver=LinearSolver.QR):
+def _lowrank_method(system, linear_solver=LinearSolver.QR, **ode_kwargs):
     rank = 2 if system is otdqubit else system.n // 2
     return LowRank(
         rank=rank,
-        ode_method=Tsit5(),
+        ode_method=Tsit5(**ode_kwargs),
         linear_solver=linear_solver,
         key=jax.random.PRNGKey(0),
     )
@@ -64,7 +64,8 @@ class TestMESolveAdaptiveLowRank(IntegratorTester):
     @pytest.mark.parametrize('system', [dense_ocavity, dia_ocavity, otdqubit])
     @pytest.mark.parametrize('gradient', [Direct(), BackwardCheckpointed(), Forward()])
     def test_gradient(self, system, gradient, linear_solver):
-        self._test_gradient(system, _lowrank_method(system, linear_solver), gradient)
+        method = _lowrank_method(system, linear_solver, max_steps=GRADIENT_MAX_STEPS)
+        self._test_gradient(system, method, gradient)
 
     @pytest.mark.parametrize('system', [dense_ocavity])
     def test_lowrank_states(self, system):
