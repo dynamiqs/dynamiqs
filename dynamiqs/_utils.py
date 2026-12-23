@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from typing import Any, TypeGuard, get_args
 
@@ -79,7 +80,14 @@ def flatten_odd(x: Array) -> Array:
     return jnp.pad(x, (0, 1 - x.size % 2))
 
 
-def odd_sized(fn: Callable, *xs: Array) -> tuple[Array, ...]:
+def _devices(x: Array) -> int:
+    # the number of devices x is split across, as traced (the mesh of its sharding,
+    # without the axes a `shard_map` body is local to)
+    mesh = jax.typeof(x).sharding.mesh
+    return mesh.size // math.prod(mesh.shape[axis] for axis in mesh.manual_axes)
+
+
+def odd_sized(fn: Callable, *xs: Array, min_size: int = 0) -> tuple[Array, ...]:
     # fn(*xs) for an elementwise fn of arrays of one shape that returns a tuple of
     # arrays of that shape, with its outputs written out flattened to an odd number of
     # elements. XLA unrolls an elementwise GPU kernel by gcd(number of elements, 4),
@@ -89,10 +97,18 @@ def odd_sized(fn: Callable, *xs: Array) -> tuple[Array, ...]:
     # keeps XLA from slicing the outputs back to their shape before writing them.
     # Under vmap, the whole batch is flattened, for an odd number of elements at any
     # batch size; a batch sharded across devices is then no longer split evenly, and
-    # XLA moves data between them. The tangents are those of fn.
+    # XLA moves data between them. Arrays with fewer than `min_size` elements are
+    # fn(*xs), unless their whole batch reaches that size and is on one device. The
+    # tangents are those of fn.
+    size = xs[0].size
 
     @jax.custom_batching.custom_vmap
     def odd(*xs: Array) -> tuple[Array, ...]:
+        # xs: the whole batch under vmap
+        if size < min_size and (
+            xs[0].size < min_size or any(_devices(x) > 1 for x in xs)
+        ):
+            return fn(*xs)
         out = jax.lax.optimization_barrier(fn(*map(flatten_odd, xs)))
         return tuple(x[: xs[0].size].reshape(xs[0].shape) for x in out)
 
