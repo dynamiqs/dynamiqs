@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from io import BytesIO
 from math import ceil
@@ -331,6 +332,44 @@ def gif_indices(nitems: int, nframes: int) -> np.ndarray:
         return np.arange(nitems)
 
 
+def capture_frame(fig: Figure) -> np.ndarray:
+    """Draw a figure and return a copy of its RGBA buffer."""
+    canvas = cast(FigureCanvasAgg, fig.canvas)
+    canvas.draw()
+    return np.array(canvas.buffer_rgba())
+
+
+def quantize_frame(frame: np.ndarray) -> PILImage.Image:
+    # same conversion as the one applied by PIL when saving an RGB image as a GIF
+    image = PILImage.fromarray(frame).convert('RGB')
+    return image.convert('P', palette=PILImage.Palette.ADAPTIVE)
+
+
+def frames_to_gif(frames: Iterable[np.ndarray], gif_duration: float, fps: int) -> Image:
+    # `executor.map()` iterates over `frames` in the calling thread, so if `frames` is a
+    # generator, each frame is quantized in the background while the next ones are drawn
+    # (one worker is enough, as drawing a frame takes longer than quantizing it)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        pil_frames = list(executor.map(quantize_frame, frames))
+
+    # duration per frame in ms, rescaled to account for eventual duplicate frames
+    nframes = int(gif_duration * fps)
+    duration = int(1000 / fps * nframes / len(pil_frames))
+
+    # create a BytesIO object to save the GIF in memory
+    gif_buffer = BytesIO()
+    pil_frames[0].save(
+        gif_buffer,
+        format='GIF',
+        save_all=True,
+        append_images=pil_frames[1:],
+        duration=duration,
+        loop=0,
+    )
+
+    return Image(data=gif_buffer.getvalue(), format='gif')
+
+
 T = TypeVar('T')
 P = ParamSpec('P')
 
@@ -398,32 +437,15 @@ def gifit(
         nframes = int(gif_duration * fps)
         indices = gif_indices(len(items), nframes)
 
-        frames = []
-        for idx in tqdm(indices):
-            plt.close()
-            plot_function(items[idx], *args, **kwargs)  # plot frame
-            canvas = cast(FigureCanvasAgg, plt.gcf().canvas)
-            canvas.draw()  # ensure the figure is drawn
-            frame = np.array(canvas.buffer_rgba())  # capture the RGBA buffer
-            frames.append(frame)
+        def draw_frames() -> Iterator[np.ndarray]:
+            for idx in tqdm(indices):
+                plt.close()
+                plot_function(items[idx], *args, **kwargs)  # plot frame
+                yield capture_frame(plt.gcf())
 
+        gif = frames_to_gif(draw_frames(), gif_duration, fps)
         plt.close()
-
-        # create a BytesIO object to save the GIF in memory
-        gif_buffer = BytesIO()
-        # duration per frame in ms, rescaled to account for eventual duplicate frames
-        duration = int(1000 / fps * nframes / len(indices))
-        pil_frames = [PILImage.fromarray(frame).convert('RGB') for frame in frames]
-        pil_frames[0].save(
-            gif_buffer,
-            format='GIF',
-            save_all=True,
-            append_images=pil_frames[1:],
-            duration=duration,
-            loop=0,
-        )
-
-        return Image(data=gif_buffer.getvalue(), format='gif')
+        return gif
 
     # a `ParamSpec` cannot be extended with keyword-only arguments, so the return type
     # leaves out `gif_duration` and `fps`
