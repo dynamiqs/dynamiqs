@@ -131,6 +131,22 @@ def _element(x, shape, index):
 
 
 @pytest.mark.run(order=TEST_LONG)
+@pytest.mark.parametrize(
+    'kwargs',
+    [{'method': dq.method.Expm()}, {'vectorized': True}],
+    ids=['expm', 'vectorized'],
+)
+def test_vectorized_final_state(kwargs):
+    # with save_states=False, the final state skips `save()`, which unvectorizes states
+    H = dq.tensor(dq.sigmax(), dq.eye(3))
+    jump_ops = [dq.tensor(dq.eye(2), dq.destroy(3))]
+    rho0 = dq.tensor(dq.fock_dm(2, 0), dq.fock_dm(3, 1))
+    result = dq.mesolve(H, jump_ops, rho0, [0, 0.1], save_states=False, **kwargs)
+    assert result.final_state.shape == rho0.shape
+    assert result.final_state.dims == rho0.dims
+
+
+@pytest.mark.run(order=TEST_LONG)
 def test_batching_boris():
     n = 9
     a = dq.destroy(n)

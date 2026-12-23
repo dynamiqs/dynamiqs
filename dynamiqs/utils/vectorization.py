@@ -100,9 +100,10 @@ def unvectorize(x: QArrayLike) -> QArray:
     check_shape(x, 'x', '(..., n^2, 1)')
     bshape = x.shape[:-2]
     n = round(np.sqrt(x.shape[-2]))
+    dims = x.dims if isinstance(x, MaterializedQArray) and x.vectorized else (n,)
     x = replace(x, dims=(n,))
     x = x._reshape_unchecked(*bshape, n, n).mT
-    return replace(x, vectorized=False)
+    return replace(x, dims=dims, vectorized=False)
 
 
 def spre(x: QArrayLike) -> QArray:
