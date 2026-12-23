@@ -599,21 +599,15 @@ class MESolveAdaptiveRouchonIntegrator(
 def cholesky_factor_normalize(T: jax.Array, rho: QArray) -> QArray:
     # To normalize the scheme, we compute
     #   S = sum_k Mk^† @ Mk
-    # and replace
-    #   Mk by ~Mk = Mk @ S^{-1/2}
-    # such that
-    #   sum_k ~Mk^† @ ~Mk = S^{†(-1/2)} @ (sum_k Mk^† @ Mk) @ S^{-1/2}
-    #                   = S^{†(-1/2)} @ S @ S^{-1/2}
-    #                   = I
     # To (i) keep sparse matrices and (ii) have a generic implementation that also
     # works for time-dependent systems, we use a Cholesky decomposition of S instead of
-    # computing S^{-1/2} explicitly. We write S = T @ T^† with T lower
-    # triangular, and we replace
-    #   Mk by ~Mk = Mk @ S^{-1/2}
+    # computing S^{-1/2} explicitly. We write S = T @ T^† with T lower triangular (the
+    # argument of this function), and we replace
+    #   Mk by ~Mk = Mk @ T^{†(-1)}
     # such that
-    #   #   sum_k ~Mk^† @ ~Mk = T^{-1} @ (sum_k Mk^† @ Mk) @ T^{†(-1)}
-    #                       = T^{-1} @ T @ T^† @ T^{(-1)}
-    #                       = I
+    #   sum_k ~Mk^† @ ~Mk = T^{-1} @ (sum_k Mk^† @ Mk) @ T^{†(-1)}
+    #                     = T^{-1} @ T @ T^† @ T^{†(-1)}
+    #                     = I
     # In practice we directly replace rho_k by T^{†(-1)} @ rho_k @ T^{-1} instead of
     # computing all ~Mks.
     dims = rho.dims
