@@ -135,6 +135,18 @@ class JSSESolveEventIntegrator(
         click_occurred = solution.event_mask
         assert click_occurred is not None
 
+        # Without a root finder, a click in the step that ends just before an operator
+        # jumps is dated just after the jump. The solve does not reach a save time at
+        # this jump: its state is then the state at the click.
+        reached = jnp.isfinite(solution.ts[0])
+        new_saved = jax.tree.map(
+            lambda x, at_click: jnp.where(
+                reached.reshape(-1, *[1] * at_click.ndim), x, at_click
+            ),
+            new_saved,
+            self.save(tclick, psiclick),
+        )
+
         # Without a click, the solve can stop up to 2 ULP before t1, just before an
         # operator jumps (see `DiffraxIntegrator.diffeqsolve`): the time is still t1.
         t = jnp.where(click_occurred, tclick, self.t1)

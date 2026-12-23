@@ -7,7 +7,7 @@ import pytest
 import dynamiqs as dq
 from dynamiqs.method import EulerJump, Event, Rouchon2
 
-from ..order import TEST_INSTANT, TEST_LONG
+from ..order import TEST_INSTANT, TEST_LONG, TEST_SHORT
 from ..stochastic_tester import StochasticTester, trajectory_norms
 from ..systems import (
     backaction_qubit,
@@ -104,3 +104,23 @@ def test_event_final_state_normalized():
         H, [a], psi0, tsave, keys=keys, method=_event(False), save_states=False
     )
     assert jnp.allclose(res.final_state.norm(), 1.0, atol=1e-5)
+
+
+@pytest.mark.run(order=TEST_SHORT)
+def test_event_click_before_discontinuity():
+    # The drive jumps at every save time, and clicks fall in the steps that end just
+    # before a jump. Every state must be saved. The jump operator is proportional to the
+    # identity, so a click does not change the state: every trajectory must be exact.
+    tsave = jnp.linspace(0.0, 2.0, 21)
+    values = 2 * jnp.cos(jnp.arange(20.0))
+    H = dq.pwc(tsave, values, dq.sigmax())
+    keys = jax.random.split(jax.random.key(0), 100)
+    method = dq.method.Event(dtmax=0.02)
+
+    result = dq.jssesolve(
+        H, [2.0 * dq.eye(2)], dq.fock(2, 0), tsave, keys, method=method
+    )
+
+    theta = jnp.concatenate([jnp.zeros(1), jnp.cumsum(values * jnp.diff(tsave))])
+    expected = jnp.stack([jnp.cos(theta), -1j * jnp.sin(theta)], axis=-1)[..., None]
+    assert jnp.allclose(result.states.to_jax(), expected, atol=1e-5)
