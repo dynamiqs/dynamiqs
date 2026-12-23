@@ -8,6 +8,7 @@ import pytest
 from equinox import EquinoxRuntimeError
 
 import dynamiqs as dq
+from dynamiqs import _utils
 from dynamiqs.qarrays import sparsedia_primitives
 from dynamiqs.qarrays.dense_dataarray import DenseDataArray
 from dynamiqs.qarrays.materialized_qarray import MaterializedQArray
@@ -300,14 +301,15 @@ class TestSparseDIAQArray:
         # forces that path
         monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
         monkeypatch.setattr(sparsedia_primitives, 'MIN_SIZE_ODD', 0)
-        calls = []
-        odd_sized = sparsedia_primitives.odd_sized
+        sizes = []
+        flatten_odd = _utils.flatten_odd
 
-        def spy(*args):
-            calls.append(None)
-            return odd_sized(*args)
+        def spy(x):
+            out = flatten_odd(x)
+            sizes.append(out.size)
+            return out
 
-        monkeypatch.setattr(sparsedia_primitives, 'odd_sized', spy)
+        monkeypatch.setattr(_utils, 'flatten_odd', spy)
         a = dq.destroy(10, layout=dq.dia)
         L = a + a @ a + a @ a @ a + 0.5 * (a + a @ a + a @ a @ a).dag()
         H = a.dag() @ a + 0.3 * (a + a.dag())
@@ -322,7 +324,8 @@ class TestSparseDIAQArray:
         x = jnp.linspace(0.5, 1.5, 3)
         grads = lambda H, L: jax.vmap(jax.grad(lambda x: loss(H, L, x)))(x)
         out_dense, out_dia = grads(H.asdense(), L.asdense()), grads(H, L)
-        assert calls
+        # under vmap, the pass is padded from the 300 elements of the batch to 301
+        assert 301 in sizes
         assert _allclose(out_dense, out_dia, rtol=1e-5)
 
     @pytest.mark.parametrize(
