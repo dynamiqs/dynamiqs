@@ -225,9 +225,9 @@ class JSSESolveFixedStepIntegrator(JumpSolveFixedStepIntegrator, JSSEInterface):
 
 
 def _nonzero(x: ArrayLike) -> Array:
-    # Replace zeros by ones, to divide by x when the click probability is zero (the
-    # quotient is then zero or discarded). Guarding the quotient with `jnp.where`
-    # instead gives NaN reverse-mode gradients (0 * inf).
+    # Guard the denominator rather than the quotient: `jnp.where(x == 0, 0, y / x)`
+    # gives NaN reverse-mode gradients (0 * inf). A quotient by a zero click
+    # probability is either zero or discarded.
     return jnp.where(x == 0.0, 1.0, x)
 
 

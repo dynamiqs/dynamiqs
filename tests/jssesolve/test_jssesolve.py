@@ -69,7 +69,7 @@ def test_event_unsupported_noclick_method():
 def test_euler_jump_driven_qubit():
     # Driven qubit decaying from |g>: the no-click evolution changes <LdL>, and the
     # click probability is exactly zero at t=0.
-    def solve(omega):
+    def solve(omega, gradient=None):
         H = 0.5 * omega * dq.sigmax()
         tsave = jnp.linspace(0.0, 1.0, 11)
         keys = jax.random.split(jax.random.key(0), 4)
@@ -81,13 +81,15 @@ def test_euler_jump_driven_qubit():
             keys,
             exp_ops=[dq.sigmaz()],
             method=EulerJump(dt=1e-2),
+            gradient=gradient,
         )
 
-    def mean_sz(omega):
-        return solve(omega).expects[:, 0, -1].real.mean()
+    def mean_sz(omega, gradient=None):
+        return solve(omega, gradient).expects[:, 0, -1].real.mean()
 
     assert jnp.allclose(trajectory_norms(solve(3.0)), 1.0, atol=1e-5)
-    assert jnp.allclose(jax.grad(mean_sz)(3.0), jax.jacfwd(mean_sz)(3.0), rtol=1e-4)
+    forward_grad = jax.jacfwd(mean_sz)(3.0, dq.gradient.Forward())
+    assert jnp.allclose(jax.grad(mean_sz)(3.0), forward_grad, rtol=1e-4)
 
 
 @pytest.mark.run(order=TEST_LONG)
