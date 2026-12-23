@@ -200,6 +200,11 @@ def signm(x: QArrayLike) -> QArray:
     $$
     where $\mathrm{sign}(x)$ is the sign of $x\in\R$, with $\mathrm{sign}(0)=0$.
 
+    Warning:
+        Eigenvalues below $4\sqrt{n}\epsilon\max_k|\lambda_k|$ are treated as null, with
+        $\epsilon$ the machine precision of the data type, except for a diagonal matrix,
+        whose eigenvalues are exact.
+
     Args:
         x (qarray-like of shape (..., n, n)): Square Hermitian matrix.
 
@@ -222,19 +227,19 @@ def signm(x: QArrayLike) -> QArray:
     """  # noqa: E501
     x = asqarray(x)
     x = check_hermitian(x, 'x')
-    dims, x = x.dims, x.to_jax()
-    Q = jnp.linalg.eigh(x)[1]
-    # A null eigenvalue comes out of the eigensolver as a rounding error of either sign,
-    # and so can a small one. So each eigenvalue is computed again as q† x q, whose
-    # rounding error is relative to the size of its terms: the small eigenvalues of a
-    # diagonal x are exact. The rounding error on q itself adds a term in tol².
-    L = (Q.conj() * (x @ Q)).sum(-2).real
-    size = (jnp.abs(Q) * (jnp.abs(x) @ jnp.abs(Q))).sum(-2)
-    tol = L.shape[-1] * jnp.finfo(L.dtype).eps
-    null = jnp.abs(L) <= tol * size + tol**2 * size.max(-1, keepdims=True)
-    sign = jnp.where(null, 0, jnp.sign(L))
+    L, Q = x.asdense()._eigh()
+    # a null eigenvalue comes out of the eigensolver as a rounding error of either sign,
+    # except for a diagonal matrix, whose eigenvalues are exact
+    tol = 4 * L.shape[-1] ** 0.5 * jnp.finfo(L.dtype).eps * jnp.abs(L).max(-1)
+    tol = jnp.where(_isdiag(x.to_jax()), 0, tol)[..., None]
+    sign = jnp.where(jnp.abs(L) <= tol, 0, jnp.sign(L))
     array = (Q * sign[..., None, :]) @ Q.conj().mT
-    return asqarray(array, dims=dims)
+    return asqarray(array, dims=x.dims)
+
+
+def _isdiag(x: Array) -> Array:
+    # whether each matrix of a batch is diagonal
+    return ((x == 0) | jnp.eye(x.shape[-1], dtype=bool)).all((-2, -1))
 
 
 def trace(x: QArrayLike) -> Array:
