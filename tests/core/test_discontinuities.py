@@ -129,6 +129,49 @@ def test_discontinuity_at_last_save_time(ulps, jump_trajectories):
 
 
 @pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.parametrize('ulps', [[2], [1, 3]])
+def test_close_discontinuities_at_last_save_time(ulps):
+    # Drives that drop to zero a few ULP before the last save time, as when their edges
+    # and the save times are computed in different ways: the solve must end before all
+    # these jumps.
+    tsave = jnp.linspace(0.0, 3.0, 11)
+    H = dq.zeros(2)
+    for n in ulps:
+        edge = tsave[-1]
+        for _ in range(n):
+            edge = jnp.nextafter(edge, -jnp.inf)
+        edges = jnp.stack([0.0, 1.5, edge])
+        H = H + dq.pwc(edges, jnp.array([1.6, -1.1]) / len(ulps), dq.sigmax())
+
+    # tight tolerances, as in the test above
+    method = Tsit5(rtol=1e-9, atol=1e-9)
+    result = dq.sesolve(H, dq.fock(2, 0), tsave, method=method, progress_meter=False)
+
+    theta = jnp.where(tsave < 1.5, 1.6 * tsave, 2.4 - 1.1 * (tsave - 1.5))
+    expected = jnp.stack([jnp.cos(theta), -1j * jnp.sin(theta)], axis=-1)[..., None]
+    assert jnp.allclose(result.states.to_jax(), expected, atol=1e-5)
+
+
+@pytest.fixture
+def _double_precision():
+    prev_x64 = jax.config.read('jax_enable_x64')
+    dq.set_precision('double')
+    yield
+    dq.set_precision('double' if prev_x64 else 'single')
+
+
+@pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.usefixtures('_double_precision')
+def test_discontinuity_with_single_precision_save_times():
+    H = dq.pwc([0.0, 1.0, 3.0], [1.6, -1.1], dq.sigmax())
+    tsave = jnp.linspace(0.0, 2.0, 5)
+
+    states = solve(H, tsave.astype(jnp.float32)).states.to_jax()
+
+    assert jnp.allclose(states, solve(H, tsave).states.to_jax())
+
+
+@pytest.mark.run(order=TEST_SHORT)
 def test_discontinuity_with_integer_save_times():
     H = dq.pwc(jnp.array([0.0, 1.0, 3.0]), jnp.array([1.6, -1.1]), dq.sigmax())
     tsave = jnp.arange(4)
