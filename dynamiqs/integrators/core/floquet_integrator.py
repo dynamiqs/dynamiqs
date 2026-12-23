@@ -80,14 +80,16 @@ def _diagonalize_unitary(U: Array) -> tuple[Array, Array]:
         return 0.5 * (K + K.mT.conj())
 
     # Rough eigenphases of V = e^{1i}U are enough to find the widest gap. They come from
-    # the transform of V or of -V, whichever has the smaller largest entry: its pole is
-    # farther from the spectrum. The eigenphases of -V are those of V minus π. The
-    # factor e^{1i} moves both poles away from ±1 and ±i, which are eigenvalues of many
-    # structured unitaries. If U has eigenvalues on both poles at once, the gap found
-    # may not be the widest.
+    # the transform of V or of -V, whichever has the smaller Frobenius norm. This norm
+    # does not depend on the basis and is within √n of the largest |tan(φ/2)|, so the
+    # pole of the chosen transform is never much closer to the spectrum than the other
+    # one. The eigenphases of -V are those of V minus π. The factor e^{1i} moves both
+    # poles away from ±1 and ±i, which are eigenvalues of many structured unitaries. If
+    # U has eigenvalues on both poles at once, the gap found may not be the widest.
     V = jax.lax.stop_gradient(jnp.exp(1j) * U)
     K, K_opposite = cayley(V), cayley(-V)
-    opposite = jnp.abs(K_opposite).max((-2, -1)) < jnp.abs(K).max((-2, -1))
+    norm = jnp.linalg.norm(K, axis=(-2, -1))
+    opposite = jnp.linalg.norm(K_opposite, axis=(-2, -1)) < norm
     K = jnp.where(opposite[..., None, None], K_opposite, K)
     phases = 2 * jnp.arctan(jnp.linalg.eigvalsh(K))
     phases = jnp.sort(jnp.where(opposite[..., None], phases + jnp.pi, phases))
