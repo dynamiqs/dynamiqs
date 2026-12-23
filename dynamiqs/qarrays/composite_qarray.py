@@ -38,11 +38,14 @@ _TermOffsets = tuple[tuple[int, ...] | None, ...]
 
 
 def _devices(x: PyTree) -> set[Device]:
-    # devices of every array leaf; tracers are skipped since they have no device
+    # devices of the committed array leaves: JAX moves an uncommitted array to the
+    # device of the others, and tracers have no device
     return {
         device
         for leaf in jax.tree_util.tree_leaves(x)
-        if isinstance(leaf, Array) and not isinstance(leaf, jax.core.Tracer)
+        if isinstance(leaf, Array)
+        and not isinstance(leaf, jax.core.Tracer)
+        and leaf.committed
         for device in leaf.devices()
     }
 
@@ -380,10 +383,11 @@ class CompositeTerm(eqx.Module):
         return jnp.asarray(self.coeff)[..., None] * reduce(kron, eigvals)
 
     def devices(self) -> set[Device]:
-        # delegate, so that a term reports the devices its materialized form would
-        # and refuses the same way under tracing. `_devices` is for the invariants
-        # that must hold while traced, not for this.
-        return set().union(*(op.devices() for op in self.operators))
+        # a term reports the devices its materialized form would, i.e. those of its
+        # committed arrays if any. The operators are asked first, so that it refuses
+        # the same way as them under tracing
+        devices = set().union(*(op.devices() for op in self.operators))
+        return _devices(self) or devices
 
     def _has_hermitian_factors(self) -> Array:
         # exact, so that the Kronecker product is exactly Hermitian too and the
@@ -811,7 +815,8 @@ class CompositeQArray(QArray):
 
     def devices(self) -> set[Device]:
         # see `CompositeTerm.devices`
-        return set().union(*(term.devices() for term in self.terms))
+        devices = set().union(*(term.devices() for term in self.terms))
+        return _devices(self) or devices
 
     def isherm(self, rtol: float = 1e-5, atol: float = 1e-8) -> Array:
         # SUFFICIENT: Hermitian factors prove it, but a Hermitian sum may have none
