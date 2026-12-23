@@ -19,7 +19,12 @@ from jaxtyping import ArrayLike, PyTree
 from qutip import Qobj
 
 from .._utils import is_batched_scalar
-from .dataarray import IndexType, in_last_two_dims, key_touches_last_two_dims
+from .dataarray import (
+    IndexType,
+    in_last_two_dims,
+    key_touches_last_two_dims,
+    squeezable_batch_axes,
+)
 from .dense_dataarray import DenseDataArray
 from .layout import Layout, dia
 from .materialized_qarray import MaterializedQArray
@@ -40,12 +45,6 @@ def _devices(x: PyTree) -> set[Device]:
         if isinstance(leaf, Array) and not isinstance(leaf, jax.core.Tracer)
         for device in leaf.devices()
     }
-
-
-def _squeezable_batch_axes(shape: tuple[int, ...]) -> tuple[int, ...]:
-    # batch-axis positions of size 1, i.e. the axes an unqualified `squeeze()`
-    # removes without touching the matrix axes
-    return tuple(i for i, n in enumerate(shape[:-2]) if n == 1)
 
 
 def _batch_broadcastable(x_shape: tuple[int, ...], y_shape: tuple[int, ...]) -> bool:
@@ -332,7 +331,7 @@ class CompositeTerm(eqx.Module):
         if axis is None:
             if self.shape[-2] == 1 or self.shape[-1] == 1:
                 return self._materialize().squeeze(axis=None)
-            axis = _squeezable_batch_axes(self.shape)
+            axis = squeezable_batch_axes(self.shape)
         elif in_last_two_dims(axis, len(self.shape)):
             return self._materialize().squeeze(axis=axis)
 
@@ -780,7 +779,7 @@ class CompositeQArray(QArray):
         if axis is None:
             if self.shape[-2] == 1 or self.shape[-1] == 1:
                 return self._materialize().squeeze(axis=None)
-            axis = _squeezable_batch_axes(self.shape)
+            axis = squeezable_batch_axes(self.shape)
         elif in_last_two_dims(axis, self.ndim):
             return self._materialize().squeeze(axis=axis)
         terms = self.broadcast_to(*self.shape).terms
