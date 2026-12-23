@@ -74,12 +74,14 @@ def steadystate(
         \right),
     $$
     where $H$ is the system's Hamiltonian and $\{L_k\}$ is a collection of jump
-    operators, both time-independent.
+    operators, both time-independent. See the
+    [Steady states](../../documentation/basics/steady-states.md) tutorial to choose a
+    method and check its convergence.
 
     Args:
         H (qarray-like or constant timeqarray of shape (...H, n, n)): Hamiltonian.
-        jump_ops (list of qarray-like or constant timeqarray, each of shape
-            (...Lk, n, n)): List of jump operators, must not be empty.
+        jump_ops (list of qarray-like or constant timeqarray, each (...Lk, n, n)):
+            List of jump operators, must not be empty.
         exp_ops (list of qarray-like, each of shape (n, n), optional): List of
             operators for which the expectation value is computed.
         method: Method for the computation. Defaults to
@@ -91,35 +93,10 @@ def steadystate(
             details.
 
     Returns:
-        `dq.SteadyStateResult` object holding the result of the steady state
-            computation. Use `result.state` to access the steady state,
-            `result.expects` to access its expectation values, and
+        [`dq.SteadyStateResult`][dynamiqs.SteadyStateResult] object holding the
+            steady state. Use `result.state` to access the steady state,
+            `result.expects` to access its expectation values and
             `result.infos.converged` to check that the method converged.
-
-            ??? "Detailed result API"
-                ```python
-                dq.SteadyStateResult
-                ```
-
-                **Attributes:**
-
-                - **`state`** _(qarray of shape (..., n, n))_ - Steady state, or last
-                    state reached if the method did not converge.
-                - **`expects`** _(array of shape (..., len(exp_ops)) or None)_ -
-                    Expectation values in the steady state, if specified by
-                    `exp_ops`.
-                - **`extra`** _(PyTree or None)_ - Extra data saved with
-                    `save_extra()` if specified.
-                - **`infos`** _(PyTree)_ - Information on the resolution, which
-                    depends on the method. `infos.converged` _(bool array of shape
-                    (...))_ is `True` if the convergence criterion of the method was
-                    met. With `TimeEvolution`, `infos.time` _(array of shape (...))_
-                    is the time at which the method stopped, and `infos.steps` holds
-                    the number of steps. With `LyapunovGMRES`, `infos.niter` _(array
-                    of shape (...))_ is the number of GMRES cycles.
-                - **`method`** _(Method)_ - Method used.
-                - **`gradient`** _(Gradient)_ - Gradient used.
-                - **`options`** _(Options)_ - Options used.
 
     Other Parameters:
         cartesian_batching: If `True`, batched arguments are treated as separated
@@ -340,8 +317,10 @@ def _init_method(method: Method, H: TimeQArray) -> Method:
         return eqx.tree_at(lambda m: m.rho0, method, rho0, is_leaf=lambda x: x is None)
 
     check_shape(method.rho0, 'method.rho0', '(n, 1)', '(n, n)')
-    check_qarray_is_dense(method.rho0, 'method.rho0')
-    return method
+    # the state fills its full matrix after one step, so it is never kept composite
+    rho0 = method.rho0._materialize()
+    check_qarray_is_dense(rho0, 'method.rho0')
+    return eqx.tree_at(lambda m: m.rho0, method, rho0)
 
 
 def _check_steadystate_args(
