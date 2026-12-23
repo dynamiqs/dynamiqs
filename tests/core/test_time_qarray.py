@@ -617,22 +617,22 @@ class TestSummedQArray:
             x + constant(asqarray(jnp.eye(2), dims=(1, 2)))
 
     def test_call_sparsedia(self):
-        # summing sparse DIA terms in one pass matches adding them one by one, also
-        # with a batched prefactor and mixed dtypes
+        # summing sparse DIA terms in one pass matches their dense sum, with diagonals
+        # shared by up to three terms, a batched prefactor and mixed dtypes
         a = destroy(5)
         terms = [
             constant(asqarray(jnp.diag(jnp.arange(5.0)), layout=dia)),
             modulated(lambda t: jnp.cos(jnp.arange(3.0) * t), a),
             modulated(lambda t: 1j * t, a.dag() @ a.dag()),
             constant(a @ a + a.dag()),
+            constant(a.dag() @ a + a),
+            modulated(lambda t: t, a),
         ]
         value = SummedTimeQArray(terms)(0.7)
-        expected = terms[0](0.7)
-        for term in terms[1:]:
-            expected = expected + term(0.7)
+        expected = sum(term(0.7).asdense() for term in terms)
         assert value.layout is dia
         assert value.dtype == expected.dtype
-        assert value.data.offsets == expected.data.offsets
+        assert value.data.offsets == (-2, -1, 0, 1, 2)
         assert_equal(value, expected)
 
     def test_clip(self):
