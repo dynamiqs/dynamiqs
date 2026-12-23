@@ -7,6 +7,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 from jax import Array
+from jax.typing import DTypeLike
 from jaxtyping import ArrayLike, PyTree, ScalarLike
 
 
@@ -21,12 +22,12 @@ def obj_type_str(x: Any) -> str:
     return type_str(type(x))
 
 
-def _get_default_dtype() -> jnp.float32 | jnp.float64:
+def _get_default_dtype() -> DTypeLike:
     default_dtype = jnp.array(0.0).dtype
     return jnp.float64 if default_dtype == jnp.float64 else jnp.float32
 
 
-def cdtype() -> jnp.complex64 | jnp.complex128:
+def cdtype() -> DTypeLike:
     # the default dtype for complex arrays is determined by the default floating point
     # dtype
     dtype = _get_default_dtype()
@@ -35,7 +36,7 @@ def cdtype() -> jnp.complex64 | jnp.complex128:
     elif dtype is jnp.float64:
         return jnp.complex128
     else:
-        raise ValueError(f'Data type `{dtype.dtype}` is not yet supported.')
+        raise ValueError(f'Data type `{dtype}` is not yet supported.')
 
 
 def tree_str_inline(x: PyTree) -> str:

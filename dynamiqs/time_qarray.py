@@ -16,9 +16,10 @@ from jaxtyping import ArrayLike, PyTree, ScalarLike
 
 from ._checks import check_shape, check_times
 from ._utils import cdtype, concatenate_sort, obj_type_str
+from .qarrays.composite_qarray import CompositeQArray
 from .qarrays.layout import Layout, dia, promote_layouts
 from .qarrays.qarray import QArray, QArrayLike, isqarraylike
-from .qarrays.utils import asqarray
+from .qarrays.utils import asqarray, sum_qarrays
 
 __all__ = ['TimeQArray', 'constant', 'modulated', 'pwc', 'timecallable']
 
@@ -509,6 +510,10 @@ class ConstantTimeQArray(TimeQArray):
         self, qarray: QArray, *, tstart: float | None = None, tend: float | None = None
     ):
         super().__init__(tstart=tstart, tend=tend)
+        # `in_axes` maps every leaf, so the factors of a composite qarray must carry
+        # its full batch shape
+        if isinstance(qarray, CompositeQArray):
+            qarray = qarray.broadcast_to(*qarray.shape)
         self.qarray = qarray
 
     @property
@@ -815,7 +820,7 @@ class CallableTimeQArray(TimeQArray):
 
     @property
     def mT(self) -> TimeQArray:
-        f = jtu.Partial(lambda t: self.f(t).mT)
+        f = BatchedCallable(lambda t: self.f(t).mT)
         return replace(self, f=f)
 
     @property
@@ -947,8 +952,8 @@ class SummedTimeQArray(TimeQArray):
         )
 
     def __call__(self, t: RealScalarLike) -> QArray:
-        return self._prefactor(t)[..., None, None] * ft.reduce(
-            lambda x, y: x + y, [tqarray(t) for tqarray in self.timeqarrays]
+        return self._prefactor(t)[..., None, None] * sum_qarrays(
+            [tqarray(t) for tqarray in self.timeqarrays]
         )
 
     def _operator(self, t: RealScalarLike) -> QArray:

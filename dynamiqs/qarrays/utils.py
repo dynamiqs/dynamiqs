@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import operator
 import warnings
 from collections.abc import Sequence
+from dataclasses import replace
+from functools import reduce
 from typing import cast
 
 import jax.numpy as jnp
@@ -28,6 +31,7 @@ from .sparsedia_primitives import (
     concatenate_sparsedia,
     shape_sparsedia,
     stack_sparsedia,
+    sum_sparsedia,
 )
 
 __all__ = [
@@ -223,26 +227,24 @@ def stack(qarrays: Sequence[QArray], axis: int = 0) -> QArray:
     if not all(qarray.shape == qarrays[0].shape for qarray in qarrays):
         raise ValueError('All input qarrays must have the same shape.')
 
+    # composite qarrays are stacked as full matrices, since their terms differ
+    qarrays = [q._materialize() for q in qarrays]
+
     # stack inputs depending on data type
-    if all(
-        isinstance(q, MaterializedQArray) and isinstance(q.data, DenseDataArray)
-        for q in qarrays
-    ):
-        _qarrays = cast(list[MaterializedQArray], qarrays)
+    if all(isinstance(q.data, DenseDataArray) for q in qarrays):
         data = jnp.stack(
-            [cast(DenseDataArray, q.data).data for q in _qarrays], axis=axis
+            [cast(DenseDataArray, q.data).data for q in qarrays], axis=axis
         )
-        return MaterializedQArray(dims, _qarrays[0].vectorized, DenseDataArray(data))
+        return MaterializedQArray(dims, qarrays[0].vectorized, DenseDataArray(data))
 
     elif all(map(_is_sparsedia, qarrays)):
-        _qarrays = cast(list[MaterializedQArray], qarrays)
         offsets, diags = stack_sparsedia(
-            [cast(SparseDIADataArray, q.data).offsets for q in _qarrays],
-            [cast(SparseDIADataArray, q.data).diags for q in _qarrays],
+            [cast(SparseDIADataArray, q.data).offsets for q in qarrays],
+            [cast(SparseDIADataArray, q.data).diags for q in qarrays],
             axis=axis,
         )
         data = SparseDIADataArray(offsets, diags)
-        return MaterializedQArray(dims, _qarrays[0].vectorized, data)
+        return MaterializedQArray(dims, qarrays[0].vectorized, data)
     else:
         raise NotImplementedError(
             'Stacking qarrays with different data types is not implemented.'
@@ -596,6 +598,19 @@ def sparsedia_from_dict(
     _assert_dims_match_shape(dims, shape)
 
     return MaterializedQArray(dims, False, SparseDIADataArray(offsets, diags))
+
+
+def sum_qarrays(qarrays: Sequence[QArray]) -> QArray:
+    # sparse DIA qarrays are summed in one pass over their diagonals, rather than
+    # building the diagonals of each partial sum
+    if len(qarrays) < 2 or not all(map(_is_sparsedia, qarrays)):
+        return reduce(operator.add, qarrays)
+    _qarrays = cast(list[MaterializedQArray], qarrays)
+    for q in _qarrays[1:]:
+        check_compatible_dims(_qarrays[0].dims, q.dims)
+    operands = [cast(SparseDIADataArray, q.data) for q in _qarrays]
+    offsets, diags = sum_sparsedia([(x.offsets, x.diags) for x in operands])
+    return replace(_qarrays[0], data=SparseDIADataArray(offsets, diags))
 
 
 def _assert_dims_match_shape(dims: tuple[int, ...], shape: tuple[int, ...]):

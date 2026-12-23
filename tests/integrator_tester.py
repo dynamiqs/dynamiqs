@@ -12,6 +12,11 @@ from dynamiqs.method import Method
 
 from .systems import System
 
+# `Direct` differentiates through a loop bounded by `max_steps`, which is slow to trace
+# with the default of 100_000. The test systems need less than 1000 steps, and a solve
+# that exceeds the bound raises an error.
+GRADIENT_MAX_STEPS = 4096
+
 
 class IntegratorTester:
     def _test_correctness(

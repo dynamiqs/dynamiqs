@@ -5,9 +5,9 @@ import dynamiqs as dq
 from dynamiqs.gradient import Direct
 from dynamiqs.method import Rouchon2, Rouchon3
 
-from ..integrator_tester import IntegratorTester
+from ..integrator_tester import GRADIENT_MAX_STEPS, IntegratorTester
 from ..order import TEST_LONG
-from ..systems import dense_ocavity, otdqubit
+from ..systems import dense_ocavity, dense_ringup_ocavity, otdqubit
 
 # for speed we don't test all possible options:
 # - normalize: set to True
@@ -21,11 +21,16 @@ class TestMESolveAdaptiveRouchon(IntegratorTester):
     def test_correctness(self, method_class, system):
         self._test_correctness(system, method_class())
 
+    # a drive makes sum_k Mk^† @ Mk non-diagonal, see `unrotated_cholesky_normalize()`
+    def test_correctness_driven(self):
+        self._test_correctness(dense_ringup_ocavity, Rouchon3())
+
     @pytest.mark.parametrize('method_class', [Rouchon2])
     @pytest.mark.parametrize('system', [dense_ocavity, otdqubit])
     @pytest.mark.parametrize('gradient', [Direct()])
     def test_gradient(self, method_class, system, gradient):
-        self._test_gradient(system, method_class(), gradient)
+        method = method_class(max_steps=GRADIENT_MAX_STEPS)
+        self._test_gradient(system, method, gradient)
 
     @pytest.mark.parametrize('method_class', [Rouchon2, Rouchon3])
     def test_pwc_hamiltonian(self, method_class):
