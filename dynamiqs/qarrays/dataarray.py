@@ -327,6 +327,12 @@ def include_last_two_dims(axis: int | tuple[int, ...] | None, ndim: int) -> bool
     )
 
 
+def squeezable_batch_axes(shape: tuple[int, ...]) -> tuple[int, ...]:
+    # batch-axis positions of size 1, i.e. the axes an unqualified `squeeze()`
+    # removes without touching the matrix axes
+    return tuple(i for i, n in enumerate(shape[:-2]) if n == 1)
+
+
 def key_touches_last_two_dims(key: IndexType, ndim: int) -> bool:
     # returns True if `key` modifies either of the last two dimensions of an array of
     # `ndim` dimensions: indexing them with anything other than a full slice, or
