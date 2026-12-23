@@ -222,6 +222,9 @@ class MESolveExpmIntegrator(MEExpmIntegrator, SolveSaveMixin, SolveInterface):
         y = unvectorize(y)
         return super().save(t, y)
 
+    def postprocess_saved(self, saved: SolveSaved, ylast: PyTree) -> SolveSaved:
+        return super().postprocess_saved(saved, unvectorize(ylast))
+
 
 mesolve_expm_integrator_constructor = partial(
     MESolveExpmIntegrator, result_class=MESolveResult
