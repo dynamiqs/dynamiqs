@@ -117,6 +117,36 @@ def test_no_sliver_step_before_jump(controller):
     assert sol.stats['num_steps'] == 24
 
 
+@pytest.mark.run(order=TEST_INSTANT)
+@pytest.mark.parametrize(
+    ('start', 'stop', 'error', 'accepted'),
+    [(1000, 0, 1.03, False), (12, 8, 0.0, True)],
+    ids=['rejected', 'tiny'],
+)
+def test_step_before_jump_is_not_stretched(start, stop, error, accepted):
+    # The step from `start` to `stop` (in ULP before the jump) leads to a proposed step
+    # that ends a few ULP short of the jump. Stretching it onto the jump would undo the
+    # rejection, or double the tiny step. `safety=1.0` keeps the retry of the rejected
+    # step close to the rejected end.
+    jump = jnp.float32(1000.5)
+    end = jnp.nextafter(jump, 0.0)
+    ulp = jump - end
+    t0, t1 = end - start * ulp, end - stop * ulp
+    controller = JumpClipController(
+        dx.PIDController(rtol=0.0, atol=1.0, safety=1.0, factormax=1.0),
+        jump_ts=jump[None],
+    )
+    y = jnp.float32(0.0)
+    _, state = controller.init(None, t0, jump + 1, y, t1 - t0, None, None, 5)
+
+    keep_step, _, next_t1, *_ = controller.adapt_step_size(
+        t0, t1, y, y, None, jnp.float32(error), 5, state
+    )
+
+    assert keep_step == accepted
+    assert next_t1 < end
+
+
 diffrax_tangent_blowup = pytest.mark.xfail(
     reason='diffrax#772: the derivative with respect to close traced jump times blows '
     'up; an XPASS means the installed Diffrax fixed it: see the docstring of '

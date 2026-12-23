@@ -118,17 +118,22 @@ def _snap_to_jump(
     # constant, a proposed step can end a few rounding errors short of the next jump
     # time. The clip leaves it alone, the step after it is the sliver up to the jump,
     # and the inner controller then regrows the step from that sliver.
-    # What: when a proposed step stops less than 8 rounding errors of the larger time
-    # before the clip's end, end it there: just before the jump time, as the clip does
-    # for a longer proposal. A `step_ts` time that close before a jump time is stepped
-    # over.
+    # What: end such a step at the clip's end instead, just before the jump time, as
+    # the clip does for a longer proposal. The gap must be both
+    # - a rounding error: less than 8 machine epsilons of the larger time, which is 8
+    #   to 16 ULP of it,
+    # - negligible next to the step: stretching a step of a few ULP onto the jump time
+    #   can multiply its length, and get it rejected.
+    # A `step_ts` time that close before a jump time is stepped over.
     if jump_info is None:
         return next_t1
     index, ts = jump_info
     end = eqxi.prevbefore(_get_t(index, ts))
+    gap = end - next_t1
     scale = jnp.maximum(jnp.abs(next_t0), jnp.abs(end))
-    close = end - next_t1 < 8 * jnp.finfo(next_t1.dtype).eps * scale
-    return jnp.where(close, end, next_t1)
+    rounding_error = gap < 8 * jnp.finfo(next_t1.dtype).eps * scale
+    negligible = gap < 0.01 * (next_t1 - next_t0)
+    return jnp.where(rounding_error & negligible, end, next_t1)
 
 
 class JumpClipController(dx.ClipStepSizeController):
@@ -150,7 +155,10 @@ class JumpClipController(dx.ClipStepSizeController):
             *args, **kwargs
         )
         assert state.reject_info is None  # see `_drop_step_tangent`
-        next_t1 = _snap_to_jump(next_t0, next_t1, state.jump_info)
+        # A rejected step is retried shorter: stretching the retry back to the same
+        # end would reject it again, until `max_steps`.
+        snapped_t1 = _snap_to_jump(next_t0, next_t1, state.jump_info)
+        next_t1 = jnp.where(keep_step, snapped_t1, next_t1)
         next_t1 = _drop_step_tangent(
             next_t0, next_t1, made_jump, state.step_info, state.jump_info
         )
