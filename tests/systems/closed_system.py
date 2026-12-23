@@ -116,10 +116,10 @@ class Cavity(ClosedSystem):
         return jax.hessian(self._expect)(self.params_default, t)
 
 
-class CompositeCavity(Cavity):
-    # `Cavity` next to a second cavity, of detuning 2 delta and starting from
-    # i alpha0, with every operator a composite qarray: the state stays the product of
-    # the two coherent states
+class CompositeMixin:
+    # a cavity next to a second one, of detuning 2 delta and starting from i alpha0,
+    # with every operator a composite qarray: the state stays the product of the two
+    # coherent states
     def H(self, params: PyTree) -> QArray | TimeQArray:
         N_a, N_b = dq.number(self.n, self.n, layout=self.layout, composite=True)
         return params.delta * (N_a + 2 * N_b)
@@ -135,12 +135,7 @@ class CompositeCavity(Cavity):
         return [dq.tensor(x, I, composite=True), dq.tensor(I, p, composite=True)]
 
     def _beta(self, params: PyTree, t: float) -> Array:
-        return 1j * params.alpha0 * jnp.exp(-2j * params.delta * t)
-
-    def _state(self, params: PyTree, t: float) -> QArray:
-        psi_a = dq.coherent(self.n, self._alpha(params, t))
-        psi_b = dq.coherent(self.n, self._beta(params, t))
-        return dq.tensor(psi_a, psi_b)
+        return 1j * self._alpha(params._replace(delta=2 * params.delta), t)
 
     def _expect(self, params: PyTree, t: float) -> Array:
         # analytical expectation values (<x_a>, <p_b>) as a function of the parameters
@@ -151,6 +146,13 @@ class CompositeCavity(Cavity):
         N = dq.number(self.n, layout=self.layout)
         I = dq.eye(self.n, layout=self.layout)
         return dq.expect(dq.tensor(N, I) + dq.tensor(I, N), state).real
+
+
+class CompositeCavity(CompositeMixin, Cavity):
+    def _state(self, params: PyTree, t: float) -> QArray:
+        psi_a = dq.coherent(self.n, self._alpha(params, t))
+        psi_b = dq.coherent(self.n, self._beta(params, t))
+        return dq.tensor(psi_a, psi_b)
 
 
 class TDQubit(ClosedSystem):

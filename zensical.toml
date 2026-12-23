@@ -95,12 +95,14 @@ nav = [
         { "DiffusiveMonteCarlo" = "python_api/method/DiffusiveMonteCarlo.md" },
         { "LowRank" = "python_api/method/LowRank.md" },
         { "TimeEvolution" = "python_api/method/TimeEvolution.md" },
+        { "LyapunovGMRES" = "python_api/method/LyapunovGMRES.md" },
       ] },
       { "Gradients (dq.gradient)" = [
         { "Direct" = "python_api/gradient/Direct.md" },
         { "BackwardCheckpointed" = "python_api/gradient/BackwardCheckpointed.md" },
         { "Forward" = "python_api/gradient/Forward.md" },
         { "HigherOrder" = "python_api/gradient/HigherOrder.md" },
+        { "Implicit" = "python_api/gradient/Implicit.md" },
       ] },
       { "Progress meters" = [
         { "NoProgressMeter" = "python_api/progress_meter/NoProgressMeter.md" },
