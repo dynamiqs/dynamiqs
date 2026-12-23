@@ -1106,7 +1106,8 @@ class CompositeQArray(QArray):
                 or not _batch_broadcastable(self.shape, y.shape)
             ):
                 return self._materialize() & y
-            terms = tuple(term & CompositeTerm((y,)) for term in self.terms)
+            # a coefficient of 1, not 1.0, so that integer factors stay integer
+            terms = tuple(term & CompositeTerm((y,), coeff=1) for term in self.terms)
         else:
             if not _batch_broadcastable(self.shape, y.shape):
                 return self._materialize() & y._materialize()
@@ -1127,7 +1128,7 @@ class CompositeQArray(QArray):
             or not _batch_broadcastable(self.shape, y.shape)
         ):
             return y & self._materialize()
-        terms = tuple(CompositeTerm((y,)) & term for term in self.terms)
+        terms = tuple(CompositeTerm((y,), coeff=1) & term for term in self.terms)
         return replace(self, dims=y.dims + self.dims, terms=terms)
 
     # === Element-wise ===

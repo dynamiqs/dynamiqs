@@ -437,7 +437,8 @@ def tensor(*args: QArrayLike, composite: bool | None = None) -> QArray:
         *args (qarray-like of shape (..., n_k, 1) or (..., 1, n_k) or (..., n_k, n_k)):
             Variable length argument list of kets, bras, density matrices or operators.
         composite: Whether to store a tensor product of operators as its factors
-            (`True`, `False` or `None`). If `None`, uses the default set by
+            (`True`, `False` or `None`). If `False`, the result is a full matrix, even if
+            an input is composite. If `None`, uses the default set by
             [`dq.set_composite()`][dynamiqs.set_composite].
 
     Returns:
@@ -454,6 +455,9 @@ def tensor(*args: QArrayLike, composite: bool | None = None) -> QArray:
           term[0]: coeff=1.0, op_dims=((3,), (4,))
     """  # noqa: E501
     _args = [asqarray(arg) for arg in args]
+    # `&` keeps a composite operand composite
+    if composite is False:
+        _args = [x._materialize() for x in _args]
     # the factors of a composite qarray are materialized operators
     are_operators = all(
         isinstance(x, MaterializedQArray) and x.isop() and not x.vectorized
@@ -464,7 +468,10 @@ def tensor(*args: QArrayLike, composite: bool | None = None) -> QArray:
         if len({x.layout for x in _args}) > 1:
             _args = [x.asdense() for x in _args]
         dims = tuple(d for x in _args for d in x.dims)
-        term = CompositeTerm(cast(tuple[MaterializedQArray, ...], tuple(_args)))
+        # the default float coefficient would promote integer factors
+        inexact = any(jnp.issubdtype(x.dtype, jnp.inexact) for x in _args)
+        operators = cast(tuple[MaterializedQArray, ...], tuple(_args))
+        term = CompositeTerm(operators, coeff=1.0 if inexact else 1)
         return CompositeQArray(dims=dims, terms=(term,))
     return reduce(lambda x, y: x & y, _args)  # TODO: (guilmin) use jax.lax.reduce
 
@@ -507,7 +514,10 @@ def expect(O: QArrayLike, x: QArrayLike) -> Array:
     """
     # stacking a list with composite operators would materialize them
     if isinstance(O, list | tuple) and any(isinstance(_O, CompositeQArray) for _O in O):
-        return jnp.stack([expect(_O, x) for _O in O])
+        Os = [asqarray(_O) for _O in O]
+        for i, _O in enumerate(Os):
+            check_shape(_O, f'O[{i}]', '(n, n)')
+        return jnp.stack([expect(_O, x) for _O in Os])
 
     O = asqarray(O)
     # `vmap` maps every leaf, so the factors of a composite qarray must carry its full

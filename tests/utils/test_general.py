@@ -108,10 +108,13 @@ def test_tensor(x, y):
 
 
 @pytest.mark.run(order=TEST_INSTANT)
-@pytest.mark.parametrize('layout', [dq.dense, dq.dia])
-def test_tensor_composite(layout):
-    A = dq.destroy(3, layout=layout)
-    B = dq.number(4, layout=layout) + dq.create(4, layout=layout)
+@pytest.mark.parametrize(
+    ('layout_a', 'layout_b'),
+    [(dq.dense, dq.dense), (dq.dia, dq.dia), (dq.dense, dq.dia)],
+)
+def test_tensor_composite(layout_a, layout_b):
+    A = dq.destroy(3, layout=layout_a)
+    B = dq.number(4, layout=layout_b) + dq.create(4, layout=layout_b)
     x = dq.tensor(A, B, composite=True)
     expected = dq.tensor(A, B)
     assert type(x) is CompositeQArray
@@ -134,7 +137,13 @@ def test_tensor_composite_default():
     assert type(dq.destroy(3, 4)[0]) is CompositeQArray
     assert type(dq.tensor(dq.fock(3, 0), dq.fock(4, 0))) is MaterializedQArray
     assert type(dq.thermal_dm((3, 4), (0.1, 0.2))) is MaterializedQArray
-    assert type(dq.tensor(dq.eye(3), dq.eye(4), composite=False)) is MaterializedQArray
+    a = dq.destroy(3, 4)[0]
+    assert type(dq.tensor(a, dq.eye(2), composite=False)) is MaterializedQArray
+    # integer factors stay integer, as in the full matrix
+    i = [[1, 0], [0, 2]]
+    x = dq.tensor(i, i)
+    for y in (x, dq.tensor(x, i), dq.tensor(i, x)):
+        assert y.to_jax().dtype == jnp.int32
 
 
 @pytest.mark.run(order=TEST_INSTANT)
@@ -150,6 +159,9 @@ def test_expect_composite_list(O, psi):
     # a list of composite operators is not stacked into one array
     expected = dq.expect([O._materialize(), 2 * O._materialize()], psi)
     assert jnp.allclose(dq.expect([O, 2 * O], psi), expected)
+    # as for full matrices, each element of the list is a single operator
+    with pytest.raises(ValueError, match=r'must have shape \(n, n\)'):
+        dq.expect([jnp.ones((2, 1, 1)) * O], psi)
 
 
 @pytest.mark.run(order=TEST_INSTANT)
