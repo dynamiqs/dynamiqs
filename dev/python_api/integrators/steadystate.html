@@ -2050,6 +2050,8 @@
       
         
       
+        
+      
     
     
     
@@ -2553,6 +2555,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../method/LyapunovGMRES.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  LyapunovGMRES
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2570,6 +2599,8 @@
   
     
     
+      
+        
       
         
       
@@ -2719,6 +2750,33 @@
     
   
   HigherOrder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gradient/Implicit.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Implicit
 
     
   </span>
@@ -7549,7 +7607,8 @@ operators for which the expectation value is computed.</p>
         <div class="doc-md-description">
           <p>Method for the computation. Defaults to
 <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.TimeEvolution&lt;/span&gt;" href="../method/TimeEvolution.html#dynamiqs.method.TimeEvolution"><code>dq.method.TimeEvolution</code></a> (supported:
-<a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.TimeEvolution&lt;/span&gt;" href="../method/TimeEvolution.html#dynamiqs.method.TimeEvolution"><code>TimeEvolution</code></a>).</p>
+<a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.TimeEvolution&lt;/span&gt;" href="../method/TimeEvolution.html#dynamiqs.method.TimeEvolution"><code>TimeEvolution</code></a>,
+<a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.LyapunovGMRES&lt;/span&gt;" href="../method/LyapunovGMRES.html#dynamiqs.method.LyapunovGMRES"><code>LyapunovGMRES</code></a>).</p>
         </div>
       </li>
       <li class="doc-section-item field-body">
@@ -7585,11 +7644,13 @@ computation. Use <code>result.state</code> to access the steady state,
     <code>exp_ops</code>.</li>
 <li><strong><code>extra</code></strong> <em>(PyTree or None)</em> - Extra data saved with
     <code>save_extra()</code> if specified.</li>
-<li><strong><code>infos</code></strong> <em>(PyTree)</em> - Information on the resolution:
-    <code>infos.converged</code> <em>(bool array of shape (...))</em> is <code>True</code> if the
-    convergence criterion of the method was met, <code>infos.time</code>
-    <em>(array of shape (...))</em> is the time at which the method stopped,
-    and <code>infos.steps</code> holds the number of steps.</li>
+<li><strong><code>infos</code></strong> <em>(PyTree)</em> - Information on the resolution, which
+    depends on the method. <code>infos.converged</code> <em>(bool array of shape
+    (...))</em> is <code>True</code> if the convergence criterion of the method was
+    met. With <code>TimeEvolution</code>, <code>infos.time</code> <em>(array of shape (...))</em>
+    is the time at which the method stopped, and <code>infos.steps</code> holds
+    the number of steps. With <code>LyapunovGMRES</code>, <code>infos.niter</code> <em>(array
+    of shape (...))</em> is the number of GMRES cycles.</li>
 <li><strong><code>method</code></strong> <em>(Method)</em> - Method used.</li>
 <li><strong><code>gradient</code></strong> <em>(Gradient)</em> - Gradient used.</li>
 <li><strong><code>options</code></strong> <em>(Options)</em> - Options used.</li>
@@ -7626,7 +7687,7 @@ steady state as input and returns a PyTree, accessible in
         <div class="doc-md-description">
           <p>If <code>True</code>, the master equation is solved by vectorizing the
 density matrix and Liouvillian, see <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.mesolve&lt;/span&gt;" href="mesolve.html#dynamiqs.integrators.mesolve"><code>dq.mesolve()</code></a>.
-Defaults to <code>False</code>.</p>
+Ignored by <code>LyapunovGMRES</code>. Defaults to <code>False</code>.</p>
         </div>
       </li>
       <li class="doc-section-item field-body">
@@ -7635,7 +7696,7 @@ Defaults to <code>False</code>.</p>
         <div class="doc-md-description">
           <p>If <code>True</code>, the initial density matrix of the method is
 assumed to be Hermitian, see <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.mesolve&lt;/span&gt;" href="mesolve.html#dynamiqs.integrators.mesolve"><code>dq.mesolve()</code></a>.
-Defaults to <code>True</code>.</p>
+Ignored by <code>LyapunovGMRES</code>. Defaults to <code>True</code>.</p>
         </div>
       </li>
   </ul>

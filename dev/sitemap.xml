@@ -79,6 +79,9 @@
         <loc>https://www.dynamiqs.org/stable/python_api/gradient/HigherOrder.html</loc>
       </url>
       <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/gradient/Implicit.html</loc>
+      </url>
+      <url>
         <loc>https://www.dynamiqs.org/stable/python_api/helpers/clicktimes_sse_to_sme.html</loc>
       </url>
       <url>
@@ -158,6 +161,9 @@
       </url>
       <url>
         <loc>https://www.dynamiqs.org/stable/python_api/method/LowRank.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/method/LyapunovGMRES.html</loc>
       </url>
       <url>
         <loc>https://www.dynamiqs.org/stable/python_api/method/Method.html</loc>
