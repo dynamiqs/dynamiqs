@@ -7,6 +7,8 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
+        <meta name="description" content="Dynamiqs is an open-source Python library for GPU-accelerated and differentiable simulation of quantum systems, built on JAX.">
+      
       
       
         <link rel="canonical" href="https://www.dynamiqs.org/stable/documentation/basics/floquet-integration.html">
@@ -16,7 +18,7 @@
         <link rel="prev" href="./computing-gradients.html">
       
       
-        <link rel="next" href="./performance.html">
+        <link rel="next" href="./devices-and-precision.html">
       
       
         
@@ -26,6 +28,17 @@
       <meta name="generator" content="zensical-0.0.70">
     
 <link rel="mask-icon" href="../../media/favicon.svg" color="#ffffff">
+
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dynamiqs">
+<meta property="og:title" content="Floquet integration - Dynamiqs">
+<meta property="og:description" content="Dynamiqs is an open-source Python library for GPU-accelerated and differentiable simulation of quantum systems, built on JAX.">
+
+<meta property="og:url" content="https://www.dynamiqs.org/stable/documentation/basics/floquet-integration.html">
+
+<meta property="og:image" content="https://www.dynamiqs.org/stable/stable/media/logo-large.png">
+<meta name="twitter:card" content="summary">
 
     
       
@@ -718,6 +731,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -799,6 +818,33 @@
   
   
     <li class="md-nav__item">
+      <a href="./qarrays-and-layouts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quantum arrays and layouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="./time-dependent-operators.html" class="md-nav__link">
         
   
@@ -861,6 +907,33 @@
     
   
   Open systems
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./stochastic-simulations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stochastic simulations
 
     
   </span>
@@ -996,7 +1069,7 @@
   <a href="#floquets-theorem" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Floquet's Theorem
+        Floquet's theorem
       </span>
     </span>
   </a>
@@ -1029,6 +1102,33 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./devices-and-precision.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices and precision
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1737,6 +1837,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1821,12 +1925,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
     
     
     
@@ -1850,7 +1948,7 @@
   <span class="md-ellipsis">
     
   
-  Time-dependent qarrays
+  Layouts
 
     
   </span>
@@ -1863,6 +1961,132 @@
         
           <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_2_label" aria-expanded="false">
             <label class="md-nav__title" for="__nav_3_3_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Layouts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/qarrays/layout/dense.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dense
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/qarrays/layout/dia.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dia
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3_3" id="__nav_3_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time-dependent qarrays
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_3">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2060,6 +2284,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2073,10 +2301,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_4" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_3" id="__nav_3_3_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_4" id="__nav_3_3_4_label" tabindex="0">
             
   
   
@@ -2094,8 +2322,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_3_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_3_3">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_4">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2590,6 +2818,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/method/LinearSolver.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  LinearSolver
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/method/Method.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Method
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2618,6 +2900,8 @@
       
         
       
+        
+      
     
     
     
@@ -2631,10 +2915,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_5" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_4" id="__nav_3_3_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_5" id="__nav_3_3_5_label" tabindex="0">
             
   
   
@@ -2652,8 +2936,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_3_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_5">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2797,6 +3081,385 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/gradient/Gradient.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Gradient
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3_6" id="__nav_3_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Results
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Results
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/MESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/MESolveLowRankResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MESolveLowRankResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SEPropagatorResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/MEPropagatorResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/FloquetResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  FloquetResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/JSSESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JSSESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/JSMESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JSMESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/DSSESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DSSESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/DSMESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DSMESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2834,10 +3497,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_5" id="__nav_3_3_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_7" id="__nav_3_3_7_label" tabindex="0">
             
   
   
@@ -2855,8 +3518,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_5_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_3_5">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -7504,7 +8167,7 @@
   <a href="#floquets-theorem" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Floquet's Theorem
+        Floquet's theorem
       </span>
     </span>
   </a>
@@ -7553,27 +8216,28 @@
   
 
 
-<h1 id="floquet-integration">Floquet Integration</h1>
+<h1 id="floquet-integration">Floquet integration</h1>
 <p>This tutorial introduces Floquet integration, why it is useful and how it is implemented numerically.</p>
-<h2 id="floquets-theorem">Floquet's Theorem</h2>
+<h2 id="floquets-theorem">Floquet's theorem</h2>
 <p>Consider a Hamiltonian that is periodic with period <span class="arithmatex">\(T\)</span>, <span class="arithmatex">\(H(t+T)=H(t)\)</span>. Floquet's theorem states that
 solutions to the corresponding Schrödinger equation can be written as
 $$
     |\Psi_{m}(t)\rangle = e^{-i\epsilon_{m}t}|\phi_{m}(t)\rangle
 $$
-where <span class="arithmatex">\(m\)</span> indexes the states, <span class="arithmatex">\(\epsilon_m\)</span> is the so-called quasienergy with Floquet modes <span class="arithmatex">\(|\phi_{m}(t)\rangle\)</span> and Floquet states <span class="arithmatex">\(|\Psi_{m}(t)\rangle\)</span>. The Floquet modes <span class="arithmatex">\(|\phi_{m}(t)\rangle\)</span> are also time periodic, <span class="arithmatex">\(|\phi_{m}(t+T)\rangle=|\phi_{m}(t)\rangle\)</span>. Floquet's theorem is in complete analogy to Bloch's theorem in 3 dimensions for a particle in a periodic potential.</p>
+where <span class="arithmatex">\(m\)</span> indexes the states, <span class="arithmatex">\(\epsilon_m\)</span> is the so-called quasienergy with Floquet modes <span class="arithmatex">\(|\phi_{m}(t)\rangle\)</span> and Floquet states <span class="arithmatex">\(|\Psi_{m}(t)\rangle\)</span>. The Floquet modes <span class="arithmatex">\(|\phi_{m}(t)\rangle\)</span> are also time periodic, <span class="arithmatex">\(|\phi_{m}(t+T)\rangle=|\phi_{m}(t)\rangle\)</span>. Floquet's theorem is in complete analogy to Bloch's theorem for a particle in a spatially periodic potential. The quasienergies are only defined modulo <span class="arithmatex">\(\omega_d = 2\pi/T\)</span>, and Dynamiqs returns them in the interval <span class="arithmatex">\([-\omega_d/2, \omega_d/2[\)</span>.</p>
 <p>A numerical recipe for computing Floquet modes and quasienergies is obtained by using the definition of the Floquet states. On the one hand, we have
 $$
 \begin{aligned}
     |\Psi_{m}(t+T)\rangle &amp;= e^{-i\epsilon_{m}(t+T)}|\phi_{m}(t+T)\rangle \\
-                          &amp;= e^{-i\epsilon_{m}(t+T)}|\phi_{m}(t)\rangle.
+                          &amp;= e^{-i\epsilon_{m}(t+T)}|\phi_{m}(t)\rangle \\
+                          &amp;= e^{-i\epsilon_{m}T}|\Psi_{m}(t)\rangle.
 \end{aligned}
 $$
-On the other hand, the time-propagated Floquet state <span class="arithmatex">\(|\Psi_{m}(t+T)\rangle\)</span> can be obtained from the propagator
+On the other hand, the time-propagated Floquet state <span class="arithmatex">\(|\Psi_{m}(t+T)\rangle\)</span> can be obtained from the propagator <span class="arithmatex">\(U(t, t+T)\)</span> from time <span class="arithmatex">\(t\)</span> to time <span class="arithmatex">\(t+T\)</span>,
 $$
-    |\Psi_{m}(t+T)\rangle=U(0,T)|\Psi_{m}(t)\rangle.
+    |\Psi_{m}(t+T)\rangle=U(t,t+T)|\Psi_{m}(t)\rangle.
 $$
-Thus, we find that the Floquet modes at <span class="arithmatex">\(t=0\)</span> satisfy an eigenvalue equation
+Setting <span class="arithmatex">\(t=0\)</span> and using <span class="arithmatex">\(|\Psi_{m}(0)\rangle=|\phi_{m}(0)\rangle\)</span>, we find that the Floquet modes at <span class="arithmatex">\(t=0\)</span> satisfy an eigenvalue equation
 $$
     U(0,T)|\phi_{m}(0)\rangle=e^{-i\epsilon_{m}T}|\phi_{m}(0)\rangle,
 $$
@@ -7591,49 +8255,49 @@ $$
 $$
 Oftentimes, this procedure must be done numerically if the Hamiltonian is time dependent. However, there are simple cases that can be treated analytically, one of which we explore below to demonstrate the technique and build intuition.</p>
 <h2 id="driven-qubit">Driven qubit</h2>
-<p>Let us consider a driven qubit within the rotating-wave approximation (RWA),
+<p>Let us consider a qubit of frequency <span class="arithmatex">\(\omega\)</span> driven at frequency <span class="arithmatex">\(\omega_d=2\pi/T\)</span> with amplitude <span class="arithmatex">\(A\)</span>, within the rotating-wave approximation (RWA),
 $$
-    H(t) = -\frac{\omega}{2}\sigma_{z}+\frac{A}{2}(\sigma_{+}e^{-i\omega_{d}t} + \mathrm{h.c.}),
+    H(t) = \frac{\omega}{2}\sigma_{z}+\frac{A}{2}(\sigma_{+}e^{-i\omega_{d}t} + \mathrm{h.c.}),
 $$
-where <span class="arithmatex">\(\sigma_{+}=|1\rangle\langle0|\)</span>. We can straightforwardly solve for the propagator associated with this Hamiltonian by first moving into a rotating frame (also called interaction frame) defined by the unitary transformation <span class="arithmatex">\(U_{r}(t)=\exp(i\omega_{d}t\sigma_{z}/2)\)</span>. The Hamiltonian in the rotating frame is
+where <span class="arithmatex">\(\sigma_{+}=|0\rangle\langle1|\)</span> is <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.sigmap&lt;/span&gt;" href="../../python_api/utils/operators/sigmap.html#dynamiqs.utils.operators.sigmap"><code>dq.sigmap()</code></a> (in Dynamiqs, <span class="arithmatex">\(|0\rangle\)</span> is the excited state <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.excited&lt;/span&gt;" href="../../python_api/utils/states/excited.html#dynamiqs.utils.states.excited"><code>dq.excited()</code></a>, with <span class="arithmatex">\(\sigma_z|0\rangle=|0\rangle\)</span>). We can straightforwardly solve for the propagator associated with this Hamiltonian by first moving into a rotating frame (also called interaction frame) defined by the unitary transformation <span class="arithmatex">\(U_{r}(t)=\exp(-i\omega_{d}t\sigma_{z}/2)\)</span>, with <span class="arithmatex">\(|\Psi(t)\rangle = U_r(t)|\Psi'(t)\rangle\)</span>. Using <span class="arithmatex">\(U_r^\dagger\sigma_+U_r = \sigma_+ e^{i\omega_d t}\)</span>, the Hamiltonian in the rotating frame is
 $$
-    H'(t)=U_{r}^{\dagger} H(t)U_{r}-iU_{r}^{\dagger}\dot{U_{r}} =-\frac{\Delta}{2}\sigma_{z}+\frac{A}{2}\sigma_{x},
+    H'=U_{r}^{\dagger} H(t)U_{r}-iU_{r}^{\dagger}\dot{U_{r}} =\frac{\Delta}{2}\sigma_{z}+\frac{A}{2}\sigma_{x},
 $$
 where <span class="arithmatex">\(\Delta=\omega-\omega_{d}\)</span>. This is a time-independent Hamiltonian, for which we can obtain the propagator immediately by exponentiation. The propagator in this frame after one period of the drive is
 $$
-    U'(0,T) = \cos\left(\frac{\Omega t}{2}\right)I-i\frac{\sin(\frac{\Omega t}{2})}{\Omega}\left(-\Delta\sigma_{z} + A\sigma_{x}\right),
+    U'(0,T) = e^{-iH'T} = \cos\left(\frac{\Omega T}{2}\right)I-i\frac{\sin(\frac{\Omega T}{2})}{\Omega}\left(\Delta\sigma_{z} + A\sigma_{x}\right),
 $$
-where <span class="arithmatex">\(\Omega=\sqrt{\Delta^2+A^2}.\)</span> To obtain the Floquet modes and quasienergies, we need to diagonalize this propagator. This 2x2 matrix can be diagonalized by hand, or with symbolic algebra software, yielding the eigenvalues
+where <span class="arithmatex">\(\Omega=\sqrt{\Delta^2+A^2}\)</span>. To obtain the Floquet modes and quasienergies, we need to diagonalize this propagator. This 2×2 matrix can be diagonalized by hand, or with symbolic algebra software, yielding the eigenvalues
 $$
-    \eta_{\pm} = e^{-i(\pm\Omega T/2)},
+    \eta_{\pm} = e^{\mp i\Omega T/2},
 $$
 and associated (unnormalized) eigenvectors
 $$
-    |\epsilon_{\pm}\rangle = \left( 
+    |\phi_{\pm}(0)\rangle = \left(
     \begin{matrix}
-        1 \\ \frac{\epsilon}{\Delta\pm\Omega}
+        1 \\ \frac{A}{\Delta\pm\Omega}
     \end{matrix}
     \right).
 $$
-The quasienergies are thus <span class="arithmatex">\(\epsilon_{\pm} = \pm \Omega/2\)</span>. We can simplify the form of the eigenvectors by using some trigonometric identities. We first define <span class="arithmatex">\(\Delta/\Omega = \cos(\theta), \epsilon/\Omega = \sin(\theta)\)</span>. We then multiply the eigenvectors by successive constants to simplify them. For instance, for <span class="arithmatex">\(|\epsilon_{+}\rangle\)</span> we obtain
+In the rotating frame, the quasienergies are thus <span class="arithmatex">\(\epsilon'_{\pm} = \pm \Omega/2\)</span>. We can simplify the form of the eigenvectors by using some trigonometric identities. We first define <span class="arithmatex">\(\Delta/\Omega = \cos\theta\)</span> and <span class="arithmatex">\(A/\Omega = \sin\theta\)</span>. We then multiply the eigenvectors by successive constants to simplify them. For instance, for <span class="arithmatex">\(|\phi_{+}(0)\rangle\)</span> we obtain
 $$
-    |\epsilon_{+}\rangle = \left( 
+    |\phi_{+}(0)\rangle = \left(
     \begin{matrix}
-        1 \\ \frac{\epsilon}{\Delta+\Omega}
+        1 \\ \frac{A}{\Delta+\Omega}
     \end{matrix}
-    \right) \rightarrow 
-    \left( 
+    \right) \rightarrow
+    \left(
     \begin{matrix}
-        \Delta + \Omega \\ \epsilon
+        \Delta + \Omega \\ A
     \end{matrix}
     \right)
     \rightarrow
-    \left( 
+    \left(
     \begin{matrix}
-        1 + \Delta/\Omega \\ \epsilon/\Omega
+        1 + \Delta/\Omega \\ A/\Omega
     \end{matrix}
     \right)
-    =\left( 
+    =\left(
     \begin{matrix}
         1 + \cos\theta \\ \sin\theta
     \end{matrix}
@@ -7641,46 +8305,53 @@ $$
 $$
 Normalizing and noting that <span class="arithmatex">\(1 + \cos\theta=2\cos^2\tfrac{\theta}{2}\)</span> and <span class="arithmatex">\(\sin\theta=2\sin\tfrac{\theta}{2}\cos\tfrac{\theta}{2}\)</span>, we obtain
 $$
-    |\epsilon_{+}\rangle = \left( 
+    |\phi_{+}(0)\rangle = \left(
     \begin{matrix}
         \cos\tfrac{\theta}{2} \\ \sin\tfrac{\theta}{2}
     \end{matrix}
     \right).
 $$
-By a similar analysis, we find for the other eigenvector
+By a similar analysis, using <span class="arithmatex">\(\cos\theta - 1 = -2\sin^2\tfrac{\theta}{2}\)</span>, we find for the other eigenvector
 $$
-    |\epsilon_{-}\rangle = \left( 
+    |\phi_{-}(0)\rangle = \left(
     \begin{matrix}
-        \sin\tfrac{\theta}{2} \\ -\cos\tfrac{\theta}{2}
+        -\sin\tfrac{\theta}{2} \\ \cos\tfrac{\theta}{2}
     \end{matrix}
     \right).
-$$
-This example is used as an analytical test for the Floquet functionality of Dynamiqs.</p>
+$$</p>
+<p>Back in the lab frame, the propagator is <span class="arithmatex">\(U(0,T)=U_r(T)U'(0,T)U_r^\dagger(0)\)</span>. Since <span class="arithmatex">\(U_r(0)=I\)</span> and <span class="arithmatex">\(U_r(T)=e^{-i\pi\sigma_z}=-I\)</span>, we have <span class="arithmatex">\(U(0,T)=-U'(0,T)\)</span>: the Floquet modes at <span class="arithmatex">\(t=0\)</span> are the same, and the eigenvalues are multiplied by <span class="arithmatex">\(-1=e^{-i\omega_d T/2}\)</span>. The lab-frame quasienergies are thus shifted to <span class="arithmatex">\(\epsilon_\pm = \pm\Omega/2 + \omega_d/2\)</span> (modulo <span class="arithmatex">\(\omega_d\)</span>).</p>
+<p>This example, written directly in the rotating frame, is used as an analytical test for the Floquet functionality of Dynamiqs.</p>
 <h2 id="finding-floquet-modes-and-quasienergies-using-dynamiqs">Finding Floquet modes and quasienergies using Dynamiqs</h2>
-<p>Let us now consider a truly time-dependent example for which there is no analytical solution: the Rabi model of a driven two-level system.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">dynamiqs</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dq</span>
-
-<span class="n">jnp</span><span class="o">.</span><span class="n">set_printoptions</span><span class="p">(</span><span class="n">precision</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">suppress</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># set custom array print style</span>
-
-<span class="n">T</span> <span class="o">=</span> <span class="mf">1.0</span>  <span class="c1"># drive period</span>
-<span class="n">omega_d</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="n">T</span>  <span class="c1"># drive frequency</span>
-<span class="n">H0</span> <span class="o">=</span> <span class="mf">0.1</span> <span class="o">*</span> <span class="n">dq</span><span class="o">.</span><span class="n">sigmaz</span><span class="p">()</span>  <span class="c1"># drift Hamiltonian</span>
-<span class="n">f</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">omega_d</span> <span class="o">*</span> <span class="n">t</span><span class="p">)</span>  <span class="c1"># time-dependent drive</span>
-<span class="n">H1</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">modulated</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dq</span><span class="o">.</span><span class="n">sigmax</span><span class="p">())</span>  <span class="c1"># drive Hamiltonian</span>
-<span class="n">tsave</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="mi">11</span><span class="p">)</span>  <span class="c1"># saving times</span>
-<span class="n">res</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">floquet</span><span class="p">(</span><span class="n">H0</span> <span class="o">+</span> <span class="n">H1</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">tsave</span><span class="p">)</span>  <span class="c1"># run the simulation</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">quasienergies</span><span class="p">)</span>  <span class="c1"># print the quasienergies</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">modes</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>  <span class="c1"># print the final floquet modes</span>
+<p>Let us now consider a truly time-dependent example for which there is no analytical solution: the Rabi model of a driven two-level system, without the RWA. The Floquet modes and quasienergies are computed with <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.floquet&lt;/span&gt;" href="../../python_api/integrators/floquet.html#dynamiqs.integrators.floquet"><code>dq.floquet()</code></a>:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">dynamiqs</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dq</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jnp</span><span class="o">.</span><span class="n">set_printoptions</span><span class="p">(</span><span class="n">precision</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">suppress</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># set custom array print style</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">T</span> <span class="o">=</span> <span class="mf">1.0</span>  <span class="c1"># drive period</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">omega_d</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="n">T</span>  <span class="c1"># drive frequency</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">H0</span> <span class="o">=</span> <span class="mf">0.1</span> <span class="o">*</span> <span class="n">dq</span><span class="o">.</span><span class="n">sigmaz</span><span class="p">()</span>  <span class="c1"># drift Hamiltonian</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">omega_d</span> <span class="o">*</span> <span class="n">t</span><span class="p">)</span>  <span class="c1"># time-dependent drive</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">H1</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">modulated</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dq</span><span class="o">.</span><span class="n">sigmax</span><span class="p">())</span>  <span class="c1"># drive Hamiltonian</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tsave</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="mi">11</span><span class="p">)</span>  <span class="c1"># saving times</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">res</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">floquet</span><span class="p">(</span><span class="n">H0</span> <span class="o">+</span> <span class="n">H1</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">tsave</span><span class="p">,</span> <span class="n">progress_meter</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>  <span class="c1"># run the simulation</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">res</span><span class="o">.</span><span class="n">quasienergies</span>
+<span class="go">Array([ 0.097, -0.097], dtype=float32)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">res</span><span class="o">.</span><span class="n">modes</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(11, 2, 2, 1)</span>
 </code></pre></div>
-<div class="highlight"><span class="filename">Output</span><pre><span></span><code>|██████████| 100.0% ◆ elapsed 1.99ms ◆ remaining 0.00ms
-[ 0.972 -0.972]
-QArray: shape=(2, 2, 1), dims=(2,), dtype=complex64, layout=dense
-[[[ 0.998+0.j]
-  [-0.055-0.j]]
+<p>The quasienergies <code>res.quasienergies</code> have shape <em>(n,)</em>, and the Floquet modes <code>res.modes</code> have shape <em>(ntsave, n, n, 1)</em>: for each time in <code>tsave</code>, the <span class="arithmatex">\(n\)</span> Floquet modes, each a ket of shape <em>(n, 1)</em>. The mode <code>res.modes[k, m]</code> at time <code>tsave[k]</code> is associated to the quasienergy <code>res.quasienergies[m]</code>. Because the Floquet modes are periodic, they only need to be computed over a single period: <code>tsave</code> must be sorted in strictly ascending order and satisfy <code>tsave[-1] - tsave[0] &lt;= T</code>.</p>
+<p>The Hamiltonian can be batched as for the other solvers, see the <a href="batching-simulations.html">Batching simulations</a> tutorial. The period <code>T</code> must however be common to all elements of the batch. To compute the Floquet modes for different drive periods, wrap the call to <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.floquet&lt;/span&gt;" href="../../python_api/integrators/floquet.html#dynamiqs.integrators.floquet"><code>dq.floquet()</code></a> in a <a href="https://docs.jax.dev/en/latest/_autosummary/jax.vmap.html"><code>jax.vmap()</code></a>:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
 
- [[ 0.055-0.j]
-  [ 0.998+0.j]]]
+
+<span class="k">def</span><span class="w"> </span><span class="nf">single_floquet</span><span class="p">(</span><span class="n">omega_d</span><span class="p">):</span>
+    <span class="n">H</span> <span class="o">=</span> <span class="mf">0.1</span> <span class="o">*</span> <span class="n">dq</span><span class="o">.</span><span class="n">sigmaz</span><span class="p">()</span> <span class="o">+</span> <span class="n">dq</span><span class="o">.</span><span class="n">modulated</span><span class="p">(</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">omega_d</span> <span class="o">*</span> <span class="n">t</span><span class="p">),</span> <span class="n">dq</span><span class="o">.</span><span class="n">sigmax</span><span class="p">())</span>
+    <span class="n">T</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="n">omega_d</span>
+    <span class="n">tsave</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="mi">11</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">dq</span><span class="o">.</span><span class="n">floquet</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">tsave</span><span class="p">,</span> <span class="n">progress_meter</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+
+<span class="n">omegas_d</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.9</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])</span> <span class="o">*</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">pi</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">vmap</span><span class="p">(</span><span class="n">single_floquet</span><span class="p">)(</span><span class="n">omegas_d</span><span class="p">)</span>  <span class="c1"># result.quasienergies has shape (3, 2)</span>
 </code></pre></div>
 
 

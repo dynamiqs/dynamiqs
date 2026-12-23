@@ -7,13 +7,15 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
+        <meta name="description" content="Dynamiqs is an open-source Python library for GPU-accelerated and differentiable simulation of quantum systems, built on JAX.">
+      
       
       
         <link rel="canonical" href="https://www.dynamiqs.org/stable/documentation/basics/performance.html">
       
       
       
-        <link rel="prev" href="./floquet-integration.html">
+        <link rel="prev" href="./devices-and-precision.html">
       
       
         <link rel="next" href="../advanced_examples/kerr-oscillator.html">
@@ -26,6 +28,17 @@
       <meta name="generator" content="zensical-0.0.70">
     
 <link rel="mask-icon" href="../../media/favicon.svg" color="#ffffff">
+
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dynamiqs">
+<meta property="og:title" content="Performance - Dynamiqs">
+<meta property="og:description" content="Dynamiqs is an open-source Python library for GPU-accelerated and differentiable simulation of quantum systems, built on JAX.">
+
+<meta property="og:url" content="https://www.dynamiqs.org/stable/documentation/basics/performance.html">
+
+<meta property="og:image" content="https://www.dynamiqs.org/stable/stable/media/logo-large.png">
+<meta name="twitter:card" content="summary">
 
     
       
@@ -718,6 +731,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -780,6 +799,33 @@
     
   
   Workflow in Dynamiqs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qarrays-and-layouts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quantum arrays and layouts
 
     
   </span>
@@ -880,6 +926,33 @@
   
   
     <li class="md-nav__item">
+      <a href="./stochastic-simulations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stochastic simulations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="./batching-simulations.html" class="md-nav__link">
         
   
@@ -942,6 +1015,33 @@
     
   
   Floquet integration
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./devices-and-precision.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices and precision
 
     
   </span>
@@ -1024,6 +1124,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Turn off the progress meter
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choose-a-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choose a method
       </span>
     </span>
   </a>
@@ -1820,6 +1931,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1904,12 +2019,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
     
     
     
@@ -1933,7 +2042,7 @@
   <span class="md-ellipsis">
     
   
-  Time-dependent qarrays
+  Layouts
 
     
   </span>
@@ -1946,6 +2055,132 @@
         
           <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_2_label" aria-expanded="false">
             <label class="md-nav__title" for="__nav_3_3_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Layouts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/qarrays/layout/dense.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dense
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/qarrays/layout/dia.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dia
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3_3" id="__nav_3_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time-dependent qarrays
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_3">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2143,6 +2378,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2156,10 +2395,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_4" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_3" id="__nav_3_3_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_4" id="__nav_3_3_4_label" tabindex="0">
             
   
   
@@ -2177,8 +2416,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_3_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_3_3">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_4">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2673,6 +2912,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/method/LinearSolver.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  LinearSolver
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/method/Method.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Method
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2701,6 +2994,8 @@
       
         
       
+        
+      
     
     
     
@@ -2714,10 +3009,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_5" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_4" id="__nav_3_3_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_5" id="__nav_3_3_5_label" tabindex="0">
             
   
   
@@ -2735,8 +3030,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_3_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_5">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2880,6 +3175,385 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/gradient/Gradient.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Gradient
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3_6" id="__nav_3_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Results
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Results
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/MESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/MESolveLowRankResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MESolveLowRankResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SEPropagatorResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/MEPropagatorResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/FloquetResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  FloquetResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/JSSESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JSSESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/JSMESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JSMESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/DSSESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DSSESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/DSMESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DSMESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2917,10 +3591,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_5" id="__nav_3_3_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_7" id="__nav_3_3_7_label" tabindex="0">
             
   
   
@@ -2938,8 +3612,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_5_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_3_5">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -7595,6 +8269,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#choose-a-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choose a method
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#store-operators-in-the-dia-layout" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -7720,12 +8405,12 @@
 
 
 <h1 id="performance">Performance</h1>
-<p>Dynamiqs is built on <a href="https://jax.readthedocs.io/">JAX</a>, so a simulation is first compiled and then executed on the CPU, GPU or TPU. This page collects the settings that have the largest impact on run time, and explains how to measure their effect on your own simulations.</p>
+<p>Dynamiqs is built on <a href="https://docs.jax.dev/">JAX</a>, so a simulation is first compiled and then executed on the CPU, GPU or TPU. This page collects the settings that have the largest impact on run time, and explains how to measure their effect on your own simulations.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">dynamiqs</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dq</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
 </code></pre></div>
 <h2 id="turn-off-the-progress-meter">Turn off the progress meter</h2>
-<p>By default, solvers display a <a href="https://github.com/tqdm/tqdm">tqdm</a> progress meter. Updating it requires a callback from the device to the Python host at every solver step, which forces a synchronization and prevents JAX from dispatching work asynchronously. This is invisible for long simulations, but it is a noticeable fraction of the run time for short ones, and it is more costly on GPU than on CPU.</p>
+<p>By default, solvers display a <a href="https://github.com/tqdm/tqdm">tqdm</a> progress meter. Updating it requires a callback from the device to the Python host every few solver steps, which forces a synchronization and prevents JAX from dispatching work asynchronously. This is invisible for long simulations, but it is a noticeable fraction of the run time for short ones, and it is more costly on GPU than on CPU.</p>
 <p>For production runs, disable it with the <code>progress_meter</code> argument:</p>
 <div class="highlight"><pre><span></span><code><span class="n">H</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">sigmax</span><span class="p">()</span>
 <span class="n">psi0</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">fock</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
@@ -7740,6 +8425,18 @@
 </code></pre></div>
 -->
 
+<h2 id="choose-a-method">Choose a method</h2>
+<p>The integration method, passed with the <code>method</code> argument of each solver, often has the largest impact on run time. The best choice depends on the problem:</p>
+<ul>
+<li><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Tsit5&lt;/span&gt;" href="../../python_api/method/Tsit5.html#dynamiqs.method.Tsit5"><code>Tsit5</code></a> (the default of <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.sesolve&lt;/span&gt;" href="../../python_api/integrators/sesolve.html#dynamiqs.integrators.sesolve"><code>dq.sesolve()</code></a>, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.mesolve&lt;/span&gt;" href="../../python_api/integrators/mesolve.html#dynamiqs.integrators.mesolve"><code>dq.mesolve()</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.floquet&lt;/span&gt;" href="../../python_api/integrators/floquet.html#dynamiqs.integrators.floquet"><code>dq.floquet()</code></a>) is an explicit adaptive step size method of order 5, and a good default for most problems.</li>
+<li><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Dopri5&lt;/span&gt;" href="../../python_api/method/Dopri5.html#dynamiqs.method.Dopri5"><code>Dopri5</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Dopri8&lt;/span&gt;" href="../../python_api/method/Dopri8.html#dynamiqs.method.Dopri8"><code>Dopri8</code></a> are the explicit adaptive Dormand-Prince methods of order 5 and 8. The higher order of <code>Dopri8</code> pays off when tight tolerances are required.</li>
+<li><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Kvaerno3&lt;/span&gt;" href="../../python_api/method/Kvaerno3.html#dynamiqs.method.Kvaerno3"><code>Kvaerno3</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Kvaerno5&lt;/span&gt;" href="../../python_api/method/Kvaerno5.html#dynamiqs.method.Kvaerno5"><code>Kvaerno5</code></a> are implicit adaptive methods, suited to stiff problems, typically those with Hamiltonians or Liouvillians whose eigenvalues span several orders of magnitude (e.g. high-order polynomials of the bosonic operators in large dimensions). Each step is more expensive, but explicit methods would need many more steps on such problems.</li>
+<li><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Expm&lt;/span&gt;" href="../../python_api/method/Expm.html#dynamiqs.method.Expm"><code>Expm</code></a> explicitly computes the propagator by matrix exponentiation. It only supports constant or piecewise constant operators, and is efficient for small systems (<a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.sepropagator&lt;/span&gt;" href="../../python_api/integrators/sepropagator.html#dynamiqs.integrators.sepropagator"><code>dq.sepropagator()</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.mepropagator&lt;/span&gt;" href="../../python_api/integrators/mepropagator.html#dynamiqs.integrators.mepropagator"><code>dq.mepropagator()</code></a> use it by default for such operators, and <code>Tsit5</code> otherwise). It converts operators to dense, and is not recommended for large open systems due to the <span class="arithmatex">\(\mathcal{O}(n^6)\)</span> cost of exponentiating the Liouvillian.</li>
+<li><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Rouchon1&lt;/span&gt;" href="../../python_api/method/Rouchon1.html#dynamiqs.method.Rouchon1"><code>Rouchon1</code></a>, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Rouchon2&lt;/span&gt;" href="../../python_api/method/Rouchon2.html#dynamiqs.method.Rouchon2"><code>Rouchon2</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Rouchon3&lt;/span&gt;" href="../../python_api/method/Rouchon3.html#dynamiqs.method.Rouchon3"><code>Rouchon3</code></a> are methods tailored to the Lindblad master equation, which write each step as a Kraus map. The density matrix stays positive (and with <code>normalize=True</code>, the default, trace-preserving) even at large step sizes.</li>
+<li><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.LowRank&lt;/span&gt;" href="../../python_api/method/LowRank.html#dynamiqs.method.LowRank"><code>LowRank</code></a> evolves a low-rank factor <span class="arithmatex">\(m(t)\)</span> of the density matrix, <span class="arithmatex">\(\rho(t) = m(t)m(t)^\dagger\)</span>, instead of the full <span class="arithmatex">\(n\times n\)</span> matrix. It is suited to large open systems whose state remains close to low rank.</li>
+<li><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.JumpMonteCarlo&lt;/span&gt;" href="../../python_api/method/JumpMonteCarlo.html#dynamiqs.method.JumpMonteCarlo"><code>JumpMonteCarlo</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.DiffusiveMonteCarlo&lt;/span&gt;" href="../../python_api/method/DiffusiveMonteCarlo.html#dynamiqs.method.DiffusiveMonteCarlo"><code>DiffusiveMonteCarlo</code></a> solve the master equation by averaging stochastic trajectories of state vectors, which can be cheaper than evolving the density matrix in large dimensions. For individual trajectories, the jump <abbr title="stochastic Schrödinger equation">SSE</abbr> solver <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jssesolve&lt;/span&gt;" href="../../python_api/integrators/jssesolve.html#dynamiqs.integrators.jssesolve"><code>dq.jssesolve()</code></a> uses <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Event&lt;/span&gt;" href="../../python_api/method/Event.html#dynamiqs.method.Event"><code>Event</code></a> or <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.EulerJump&lt;/span&gt;" href="../../python_api/method/EulerJump.html#dynamiqs.method.EulerJump"><code>EulerJump</code></a>, see the <a href="stochastic-simulations.html">Stochastic simulations</a> tutorial.</li>
+</ul>
+<p>Each solver lists the methods it supports in its API documentation. For adaptive methods, loosening the tolerances <code>rtol</code> and <code>atol</code> reduces the number of steps, at the cost of accuracy.</p>
 <h2 id="store-operators-in-the-dia-layout">Store operators in the <code>dia</code> layout</h2>
 <p>Many operators of interest in quantum physics are banded: <span class="arithmatex">\(a\)</span>, <span class="arithmatex">\(a^\dagger\)</span>, <span class="arithmatex">\(a^\dagger a\)</span>, the Pauli matrices, and any tensor product thereof only have a few non-zero diagonals. Dynamiqs stores such operators in a sparse diagonal layout (<code>dia</code>), which is the default, and only falls back to a dense layout when needed. See <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_layout&lt;/span&gt;" href="../../python_api/utils/global_settings/set_layout.html#dynamiqs.utils.global_settings.set_layout"><code>dq.set_layout()</code></a> to change the default layout.</p>
 <p>Two common patterns silently convert operators to dense:</p>
@@ -7776,9 +8473,10 @@
 -->
 
 <p>This reduces the number of significand bits carried through each matrix product. Adaptive methods compensate for the lost accuracy by taking smaller steps, so the speedup is not guaranteed. Always check the result against a <code>'highest'</code> run before relying on it.</p>
-<p>Finally, <code>save_states=False</code> avoids storing and returning the state at every time in <code>tsave</code> when only expectation values are needed, which matters for large systems and many save times.</p>
+<p>See the <a href="devices-and-precision.html">Devices and precision</a> tutorial for how to switch between single and double precision, and how to run simulations on a GPU.</p>
+<p>Finally, when only expectation values are needed, pass <code>save_states=False</code> to the solver to avoid storing and returning the state at every time in <code>tsave</code>. This matters for large systems and many save times.</p>
 <h2 id="reuse-compiled-programs-across-runs">Reuse compiled programs across runs</h2>
-<p>The first call of a simulation also traces and compiles it, which on a GPU can take longer than the simulation itself. Later calls with the same shapes reuse the compiled program, but only within the same Python process. To also skip the compilation in a new process, for example when running a script again or restarting a notebook kernel, turn on JAX's <a href="https://jax.readthedocs.io/en/latest/persistent_compilation_cache.html">persistent compilation cache</a> before the first simulation:</p>
+<p>The first call of a simulation also traces and compiles it, which on a GPU can take longer than the simulation itself. Later calls with the same shapes reuse the compiled program, but only within the same Python process. To also skip the compilation in a new process, for example when running a script again or restarting a notebook kernel, turn on JAX's <a href="https://docs.jax.dev/en/latest/persistent_compilation_cache.html">persistent compilation cache</a> before the first simulation:</p>
 <!-- skip: next -->
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
 
@@ -7787,7 +8485,7 @@
 <p>or set the <code>JAX_COMPILATION_CACHE_DIR</code> environment variable before starting Python. A new process still traces the simulation, but loads its compiled program from this directory instead of compiling it, if an earlier process compiled the same program with the same jaxlib version, <code>XLA_FLAGS</code>, device and driver. Anything that changes the program, such as another Dynamiqs or JAX version, another precision or other solver options, compiles it again. Only programs that took more than one second to compile are stored (<code>jax_persistent_cache_min_compile_time_secs</code>), and the directory grows until you clear it. Do not use a directory that other users can write to: JAX runs the programs it loads from it.</p>
 <p>For example, in our benchmarks, this shortened the first call of a <code>mesolve</code> of Hilbert space dimension 900 from 116 s to 27 s (17 s of which run the simulation), and that of a reverse-mode gradient through a <code>mesolve</code> of dimension 56 from 16 s to 7 s. On CPU, compilation is a smaller part of the first call, and the gain is smaller.</p>
 <h2 id="advanced-environment-variables">Advanced: environment variables</h2>
-<p>These variables are read when JAX and Equinox are imported, so they must be set before importing Dynamiqs either from the shell, or with <code>os.environ</code> at the very top of the script.</p>
+<p>These variables are read when JAX and Equinox are imported, so they must be set before importing Dynamiqs, either from the shell or with <code>os.environ</code> at the very top of the script.</p>
 <h3 id="turn-off-runtime-error-checking">Turn off runtime error checking</h3>
 <p>Dynamiqs (and Diffrax) guard simulations with runtime checks (non-Hermitian Hamiltonians, unsorted save times, the maximum number of solver steps) implemented as <a href="https://docs.kidger.site/equinox/api/errors/#equinox.error_if"><code>equinox.error_if()</code></a>. Each check adds a device-side conditional to the compiled program, which the XLA compiler cannot always optimize away. Setting <code>EQX_ON_ERROR=off</code> removes all of them:</p>
 <div class="highlight"><pre><span></span><code><span class="nv">EQX_ON_ERROR</span><span class="o">=</span>off<span class="w"> </span>python<span class="w"> </span>simulation.py
@@ -7804,10 +8502,10 @@
 </code></pre></div>
 <p><code>XLA_PYTHON_CLIENT_MEM_FRACTION</code> is the fraction of the GPU memory that XLA preallocates; any integer greater than 1 lets the allocation overflow into host memory. Accesses to the spilled pages go over the CPU-GPU interconnect, so this trades speed for capacity. It is especially useful on systems with a fast interconnect such as Grace Hopper, but works in principle on any NVIDIA GPU.</p>
 <h2 id="measure">Measure</h2>
-<p>Dynamiqs ships a benchmark suite that times representative simulations and compares two runs, for example before and after a change:</p>
+<p>Dynamiqs ships a benchmark suite that times representative simulations and compares two runs, for example before and after a change. From a clone of the repository, run:</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>task<span class="w"> </span>bench<span class="w"> </span>--tier<span class="w"> </span>physics<span class="w"> </span>--out<span class="w"> </span>before.json
 uv<span class="w"> </span>run<span class="w"> </span>task<span class="w"> </span>bench<span class="w"> </span>--tier<span class="w"> </span>physics<span class="w"> </span>--out<span class="w"> </span>after.json
-python<span class="w"> </span>-m<span class="w"> </span>benchmarks<span class="w"> </span>compare<span class="w"> </span>before.json<span class="w"> </span>after.json
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>benchmarks<span class="w"> </span>compare<span class="w"> </span>before.json<span class="w"> </span>after.json
 </code></pre></div>
 <p>See <a href="https://github.com/dynamiqs/dynamiqs/blob/main/benchmarks/README.md">benchmarks/README.md</a> for the list of cases and for instructions on running them on a GPU. To time your own simulation, remember that the first call includes compilation, and that JAX dispatches work asynchronously (use <code>jax.block_until_ready</code> on the result before stopping the clock):</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>

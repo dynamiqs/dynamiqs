@@ -31,6 +31,9 @@
         <loc>https://www.dynamiqs.org/stable/documentation/basics/computing-gradients.html</loc>
       </url>
       <url>
+        <loc>https://www.dynamiqs.org/stable/documentation/basics/devices-and-precision.html</loc>
+      </url>
+      <url>
         <loc>https://www.dynamiqs.org/stable/documentation/basics/floquet-integration.html</loc>
       </url>
       <url>
@@ -38,6 +41,12 @@
       </url>
       <url>
         <loc>https://www.dynamiqs.org/stable/documentation/basics/performance.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/documentation/basics/qarrays-and-layouts.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/documentation/basics/stochastic-simulations.html</loc>
       </url>
       <url>
         <loc>https://www.dynamiqs.org/stable/documentation/basics/time-dependent-operators.html</loc>
@@ -229,6 +238,12 @@
         <loc>https://www.dynamiqs.org/stable/python_api/progress_meter/TqdmProgressMeter.html</loc>
       </url>
       <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/qarrays/layout/dense.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/qarrays/layout/dia.html</loc>
+      </url>
+      <url>
         <loc>https://www.dynamiqs.org/stable/python_api/qarrays/qarray/QArray.html</loc>
       </url>
       <url>
@@ -287,6 +302,39 @@
       </url>
       <url>
         <loc>https://www.dynamiqs.org/stable/python_api/random/real.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/DSMESolveResult.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/DSSESolveResult.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/FloquetResult.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/JSMESolveResult.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/JSSESolveResult.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/MEPropagatorResult.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/MESolveLowRankResult.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/MESolveResult.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/SEPropagatorResult.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/SESolveResult.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/python_api/result/SteadyStateResult.html</loc>
       </url>
       <url>
         <loc>https://www.dynamiqs.org/stable/python_api/time_qarray/TimeQArray.html</loc>

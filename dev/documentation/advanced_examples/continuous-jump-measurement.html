@@ -7,6 +7,8 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
+        <meta name="description" content="Dynamiqs is an open-source Python library for GPU-accelerated and differentiable simulation of quantum systems, built on JAX.">
+      
       
       
         <link rel="canonical" href="https://www.dynamiqs.org/stable/documentation/advanced_examples/continuous-jump-measurement.html">
@@ -26,6 +28,17 @@
       <meta name="generator" content="zensical-0.0.70">
     
 <link rel="mask-icon" href="../../media/favicon.svg" color="#ffffff">
+
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dynamiqs">
+<meta property="og:title" content="Continuous jump measurement - Dynamiqs">
+<meta property="og:description" content="Dynamiqs is an open-source Python library for GPU-accelerated and differentiable simulation of quantum systems, built on JAX.">
+
+<meta property="og:url" content="https://www.dynamiqs.org/stable/documentation/advanced_examples/continuous-jump-measurement.html">
+
+<meta property="og:image" content="https://www.dynamiqs.org/stable/stable/media/logo-large.png">
+<meta name="twitter:card" content="summary">
 
     
       
@@ -716,6 +729,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -778,6 +797,33 @@
     
   
   Workflow in Dynamiqs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../basics/qarrays-and-layouts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quantum arrays and layouts
 
     
   </span>
@@ -878,6 +924,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../basics/stochastic-simulations.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stochastic simulations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../basics/batching-simulations.html" class="md-nav__link">
         
   
@@ -940,6 +1013,33 @@
     
   
   Floquet integration
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../basics/devices-and-precision.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices and precision
 
     
   </span>
@@ -1168,10 +1268,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#individual-state-trajectories" class="md-nav__link">
+  <a href="#individual-trajectories" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Individual state trajectories
+        Individual trajectories
       </span>
     </span>
   </a>
@@ -1218,10 +1318,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#individual-trajectories-vs-average-trajectory-vs-lindblad-solution" class="md-nav__link">
+  <a href="#individual-and-averaged-trajectories" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Individual trajectories vs average trajectory vs Lindblad solution
+        Individual and averaged trajectories
       </span>
     </span>
   </a>
@@ -1793,6 +1893,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1877,12 +1981,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
     
     
     
@@ -1906,7 +2004,7 @@
   <span class="md-ellipsis">
     
   
-  Time-dependent qarrays
+  Layouts
 
     
   </span>
@@ -1919,6 +2017,132 @@
         
           <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_2_label" aria-expanded="false">
             <label class="md-nav__title" for="__nav_3_3_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Layouts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/qarrays/layout/dense.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dense
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/qarrays/layout/dia.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  dia
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3_3" id="__nav_3_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time-dependent qarrays
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_3">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2116,6 +2340,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2129,10 +2357,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_4" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_3" id="__nav_3_3_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_4" id="__nav_3_3_4_label" tabindex="0">
             
   
   
@@ -2150,8 +2378,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_3_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_3_3">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_4">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2646,6 +2874,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/method/LinearSolver.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  LinearSolver
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/method/Method.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Method
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2674,6 +2956,8 @@
       
         
       
+        
+      
     
     
     
@@ -2687,10 +2971,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_5" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_4" id="__nav_3_3_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_5" id="__nav_3_3_5_label" tabindex="0">
             
   
   
@@ -2708,8 +2992,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_3_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_5">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2853,6 +3137,385 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/gradient/Gradient.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Gradient
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3_6" id="__nav_3_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Results
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Results
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/MESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/MESolveLowRankResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MESolveLowRankResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SEPropagatorResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/MEPropagatorResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/FloquetResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  FloquetResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/JSSESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JSSESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/JSMESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JSMESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/DSSESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DSSESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/DSMESolveResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DSMESolveResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -2890,10 +3553,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_3_5" id="__nav_3_3_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_3_7" id="__nav_3_3_7_label" tabindex="0">
             
   
   
@@ -2911,8 +3574,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_5_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_3_5">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -7580,10 +8243,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#individual-state-trajectories" class="md-nav__link">
+  <a href="#individual-trajectories" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Individual state trajectories
+        Individual trajectories
       </span>
     </span>
   </a>
@@ -7630,10 +8293,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#individual-trajectories-vs-average-trajectory-vs-lindblad-solution" class="md-nav__link">
+  <a href="#individual-and-averaged-trajectories" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Individual trajectories vs average trajectory vs Lindblad solution
+        Individual and averaged trajectories
       </span>
     </span>
   </a>
@@ -7666,11 +8329,7 @@
 
 
 <h1 id="continuous-jump-measurement">Continuous jump measurement</h1>
-<div class="admonition warning">
-<p class="admonition-title">Work in progress.</p>
-<p>This tutorial is under construction, this is a draft version.</p>
-</div>
-<p>In this example, we simulate stochastic trajectories of quantum systems that are continuously measured by a jump detector. We explain how to use <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jssesolve&lt;/span&gt;" href="../../python_api/integrators/jssesolve.html#dynamiqs.integrators.jssesolve"><code>dq.jssesolve()</code></a> to simulate trajectories modelled by the jump <abbr title="stochastic Schrödinger equation">SSE</abbr>, and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jsmesolve&lt;/span&gt;" href="../../python_api/integrators/jsmesolve.html#dynamiqs.integrators.jsmesolve"><code>dq.jsmesolve()</code></a> to simulate trajectories modelled by the jump <abbr title="stochastic master equation">SME</abbr>.</p>
+<p>In this example, we simulate stochastic trajectories of quantum systems that are continuously measured by a jump detector. We explain how to use <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jssesolve&lt;/span&gt;" href="../../python_api/integrators/jssesolve.html#dynamiqs.integrators.jssesolve"><code>dq.jssesolve()</code></a> to simulate trajectories modelled by the jump <abbr title="stochastic Schrödinger equation">SSE</abbr>, and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jsmesolve&lt;/span&gt;" href="../../python_api/integrators/jsmesolve.html#dynamiqs.integrators.jsmesolve"><code>dq.jsmesolve()</code></a> to simulate trajectories modelled by the jump <abbr title="stochastic master equation">SME</abbr>. For an introduction to the stochastic solvers, see the <a href="../basics/stochastic-simulations.html">Stochastic simulations</a> tutorial.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -7680,8 +8339,8 @@
 <span class="n">dq</span><span class="o">.</span><span class="n">plot</span><span class="o">.</span><span class="n">mplstyle</span><span class="p">(</span><span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>  <span class="c1"># set custom matplotlib style</span>
 </code></pre></div>
 <h2 id="qubit">Qubit</h2>
-<p>We consider a qubit starting from <span class="arithmatex">\(\ket{\psi_0}=\ket1\)</span>, with no unitary dynamic <span class="arithmatex">\(H=0\)</span> and two loss operators <span class="arithmatex">\(L_-=\sigma_-\)</span> and <span class="arithmatex">\(L_+=\sigma_+\)</span> which are continuously measured by jump detectors. We expect stochastic trajectories jumping between the excited and ground state.</p>
-<p>Let's begin with a perfectly efficient detector. We start with a pure state, and we measure all loss channels with perfect efficiency, so we don't loose any information about the system's state. As a result, it remains pure at all times. We use <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jssesolve&lt;/span&gt;" href="../../python_api/integrators/jssesolve.html#dynamiqs.integrators.jssesolve"><code>dq.jssesolve()</code></a> to simulate these quantum trajectories.</p>
+<p>We consider a qubit starting from the excited state <span class="arithmatex">\(\ket{\psi_0}=\ket{e}\)</span>, with no unitary dynamics <span class="arithmatex">\(H=0\)</span> and two jump operators <span class="arithmatex">\(L_-=\sigma_-\)</span> (loss) and <span class="arithmatex">\(L_+=\sigma_+\)</span> (gain) which are continuously measured by jump detectors. Each click of the first detector brings the qubit to the ground state, and each click of the second one brings it back to the excited state, so we expect stochastic trajectories jumping between the excited and ground states.</p>
+<p>Let's begin with perfectly efficient detectors. We start with a pure state, and we measure both jump operators with perfect efficiency, so we don't lose any information about the system's state. As a result, it remains pure at all times. We use <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jssesolve&lt;/span&gt;" href="../../python_api/integrators/jssesolve.html#dynamiqs.integrators.jssesolve"><code>dq.jssesolve()</code></a> to simulate these quantum trajectories.</p>
 <h3 id="simulation">Simulation</h3>
 <div class="highlight"><pre><span></span><code><span class="c1"># define Hamiltonian, jump operators, initial state</span>
 <span class="n">H</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
@@ -7691,36 +8350,36 @@
 <span class="c1"># define save times</span>
 <span class="n">tsave</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mi">101</span><span class="p">)</span>
 
-<span class="c1"># define a certain number of PRNG key, one for each trajectory</span>
-<span class="n">key</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">PRNGKey</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+<span class="c1"># define a certain number of PRNG keys, one for each trajectory</span>
+<span class="n">key</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">key</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
 <span class="n">ntrajs</span> <span class="o">=</span> <span class="mi">3</span>
 <span class="n">keys</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">ntrajs</span><span class="p">)</span>
 
 <span class="c1"># simulate trajectories</span>
 <span class="n">method</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">method</span><span class="o">.</span><span class="n">EulerJump</span><span class="p">(</span><span class="n">dt</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">)</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">jssesolve</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="n">jump_ops</span><span class="p">,</span> <span class="n">psi0</span><span class="p">,</span> <span class="n">tsave</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
 </code></pre></div>
-<div class="highlight"><span class="filename">Output</span><pre><span></span><code>==== JSSESolveResult ====
-Method     : EulerJump
-Infos      : 1000 steps | infos shape (3,)
-States     : QArray complex64 (3, 101, 2, 1) | 7.9 Kb
-Clicktimes : Array float32 (3, 2, 10000) | 390.6 Kb
-</code></pre></div>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">states</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (ntrajs, ntsave, n, 1)</span>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+<span class="go">==== JSSESolveResult ====</span>
+<span class="go">Method     : EulerJump</span>
+<span class="go">Infos      : 2000 steps | infos shape (3,)</span>
+<span class="go">States     : QArray complex64 (3, 101, 2, 1) | 4.7 Kb</span>
+<span class="go">Clicktimes : Array float32 (3, 2, 10000) | 234.4 Kb</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">states</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (ntrajs, ntsave, n, 1)</span>
 <span class="go">(3, 101, 2, 1)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">clicktimes</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (ntrajs, nLm, nmaxclick)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">clicktimes</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (ntrajs, len(jump_ops), nmaxclick)</span>
 <span class="go">(3, 2, 10000)</span>
 </code></pre></div>
-<h3 id="individual-state-trajectories">Individual state trajectories</h3>
+<p>The measurement record of each detector is returned as the list of its click times. Since the number of clicks varies from one trajectory to another, <code>result.clicktimes</code> is a fixed-size buffer of length <code>nmaxclick</code>, padded with <code>nan</code> after the last click, and <code>result.nclicks</code> holds the number of clicks of each detector. The buffer size defaults to <code>nmaxclick=10_000</code>, which is why <code>result.clicktimes</code> is much larger than the states here. It can be reduced with the <code>nmaxclick</code> argument, as long as it stays above the maximum number of clicks expected in a trajectory.</p>
+<h3 id="individual-trajectories">Individual trajectories</h3>
 <div class="highlight"><pre><span></span><code><span class="n">_</span><span class="p">,</span> <span class="n">axs</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">plot</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">ntrajs</span><span class="p">,</span> <span class="n">ntrajs</span><span class="p">,</span> <span class="n">w</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">h</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">sharexy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ntrajs</span><span class="p">):</span>
     <span class="n">ax</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">axs</span><span class="p">)</span>
     <span class="n">dq</span><span class="o">.</span><span class="n">plot</span><span class="o">.</span><span class="n">xyz</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">states</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">times</span><span class="o">=</span><span class="n">tsave</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set</span><span class="p">(</span>
-        <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s1">'Trajectory </span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s1">: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">nclicks</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s1"> clicks'</span><span class="p">,</span>
-        <span class="n">xlabel</span><span class="o">=</span><span class="sa">r</span><span class="s1">'time $t$'</span><span class="p">,</span>
+        <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s1">'Trajectory </span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s1">, number of clicks: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">nclicks</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span>
+        <span class="n">xlabel</span><span class="o">=</span><span class="sa">r</span><span class="s1">'$t$'</span><span class="p">,</span>
         <span class="n">ylabel</span><span class="o">=</span><span class="s1">'Pauli expectation values'</span><span class="p">,</span>
     <span class="p">)</span>
 </code></pre></div>
@@ -7729,6 +8388,7 @@ renderfig('jump-monitored-qubit-trajs')
 -->
 
 <p><a class="glightbox" data-type="image" data-width="70%" href="../../figs_docs/jump-monitored-qubit-trajs.png"><img alt="plot_jump_monitored_qubit_trajs" class="fig" src="../../figs_docs/jump-monitored-qubit-trajs.png" /></a></p>
+<p>Each trajectory alternates between <span class="arithmatex">\(\braket{\sigma_z}=+1\)</span> and <span class="arithmatex">\(\braket{\sigma_z}=-1\)</span>, with a flip at each click. Between two clicks, nothing happens: because <span class="arithmatex">\(L_-^\dagger L_- + L_+^\dagger L_+ = I\)</span>, the total click rate is <span class="arithmatex">\(1\)</span> whatever the state, so the absence of clicks carries no information about the qubit. The number of clicks over the duration <span class="arithmatex">\(t=2\)</span> thus follows a Poisson distribution of mean <span class="arithmatex">\(2\)</span>.</p>
 <h3 id="imperfect-detection">Imperfect detection</h3>
 <p>If the detection is imperfect, the system state is a density matrix. We use <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jsmesolve&lt;/span&gt;" href="../../python_api/integrators/jsmesolve.html#dynamiqs.integrators.jsmesolve"><code>dq.jsmesolve()</code></a> to simulate these quantum trajectories. For jump measurement we can model two classes of imperfections: false clicks (accounted by the dark count rate <span class="arithmatex">\(\theta\)</span>) and missed clicks (accounted by the efficiency <span class="arithmatex">\(\eta\)</span>).</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># define dark count rates</span>
@@ -7738,27 +8398,27 @@ renderfig('jump-monitored-qubit-trajs')
 
 <span class="c1"># simulate trajectories</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">jsmesolve</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="n">jump_ops</span><span class="p">,</span> <span class="n">thetas</span><span class="p">,</span> <span class="n">etas</span><span class="p">,</span> <span class="n">psi0</span><span class="p">,</span> <span class="n">tsave</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
 </code></pre></div>
-<div class="highlight"><span class="filename">Output</span><pre><span></span><code>==== JSMESolveResult ====
-Method     : EulerJump
-Infos      : 1000 steps | infos shape (3,)
-States     : QArray complex64 (3, 101, 2, 2) | 9.5 Kb
-Clicktimes : Array float32 (3, 2, 10000) | 234.4 Kb
-</code></pre></div>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">states</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (ntrajs, ntsave, n, n)</span>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+<span class="go">==== JSMESolveResult ====</span>
+<span class="go">Method     : EulerJump</span>
+<span class="go">Infos      : 2000 steps | infos shape (3,)</span>
+<span class="go">States     : QArray complex64 (3, 101, 2, 2) | 9.5 Kb</span>
+<span class="go">Clicktimes : Array float32 (3, 2, 10000) | 234.4 Kb</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">states</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (ntrajs, ntsave, n, n)</span>
 <span class="go">(3, 101, 2, 2)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">clicktimes</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (ntrajs, nLm, nmaxclick)</span>
 <span class="go">(3, 2, 10000)</span>
 </code></pre></div>
+<p>Here <code>nLm</code> is the number of measured jump operators, i.e. those with a non-zero efficiency: no click times are returned for a purely dissipative loss channel (<span class="arithmatex">\(\eta=0\)</span>).</p>
 <div class="highlight"><pre><span></span><code><span class="n">_</span><span class="p">,</span> <span class="n">axs</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">plot</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">ntrajs</span><span class="p">,</span> <span class="n">ntrajs</span><span class="p">,</span> <span class="n">w</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">h</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">sharexy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ntrajs</span><span class="p">):</span>
     <span class="n">ax</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">axs</span><span class="p">)</span>
     <span class="n">dq</span><span class="o">.</span><span class="n">plot</span><span class="o">.</span><span class="n">xyz</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">states</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">times</span><span class="o">=</span><span class="n">tsave</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set</span><span class="p">(</span>
-        <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s1">'Trajectory </span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s1">: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">nclicks</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s1"> clicks'</span><span class="p">,</span>
-        <span class="n">xlabel</span><span class="o">=</span><span class="sa">r</span><span class="s1">'time $t$'</span><span class="p">,</span>
+        <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s1">'Trajectory </span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s1">, number of clicks: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">nclicks</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span>
+        <span class="n">xlabel</span><span class="o">=</span><span class="sa">r</span><span class="s1">'$t$'</span><span class="p">,</span>
         <span class="n">ylabel</span><span class="o">=</span><span class="s1">'Pauli expectation values'</span><span class="p">,</span>
     <span class="p">)</span>
 </code></pre></div>
@@ -7767,8 +8427,9 @@ renderfig('jump-monitored-qubit-eta-trajs')
 -->
 
 <p><a class="glightbox" data-type="image" data-width="70%" href="../../figs_docs/jump-monitored-qubit-eta-trajs.png"><img alt="plot_jump_monitored_qubit_eta_trajs" class="fig" src="../../figs_docs/jump-monitored-qubit-eta-trajs.png" /></a></p>
+<p>With <span class="arithmatex">\(\eta=0.5\)</span>, half of the jumps go undetected. Between two detected clicks, the qubit therefore relaxes towards the maximally mixed state, with <span class="arithmatex">\(\braket{\sigma_z}\)</span> decaying exponentially at rate <span class="arithmatex">\(2(1-\eta)=1\)</span>, as seen on the trajectory without any detected click. Each detected click projects the qubit back onto a pure state: the ground state for a click of the first detector, and the excited state for a click of the second one.</p>
 <h2 id="quantum-harmonic-oscillator">Quantum harmonic oscillator</h2>
-<p>We consider a quantum harmonic oscillator starting from the Fock state <span class="arithmatex">\(\ket{n_0}\)</span>, with Hamiltonian <span class="arithmatex">\(H=0\)</span> and a single loss operator <span class="arithmatex">\(L=\sqrt\kappa a\)</span> which is continuously measured by photodetection.</p>
+<p>We consider a quantum harmonic oscillator starting from the Fock state <span class="arithmatex">\(\ket{n_0}\)</span>, with Hamiltonian <span class="arithmatex">\(H=0\)</span> and a single jump operator <span class="arithmatex">\(L=\sqrt\kappa a\)</span> which is continuously measured by photodetection. Each click removes one photon, so there are at most <span class="arithmatex">\(n_0\)</span> clicks per trajectory, and we set <code>nmaxclick</code> accordingly.</p>
 <h3 id="simulation_1">Simulation</h3>
 <div class="highlight"><pre><span></span><code><span class="c1"># define Hamiltonian, jump operators, initial state</span>
 <span class="n">n</span> <span class="o">=</span> <span class="mi">16</span>
@@ -7782,8 +8443,8 @@ renderfig('jump-monitored-qubit-eta-trajs')
 <span class="c1"># define save times</span>
 <span class="n">tsave</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mi">101</span><span class="p">)</span>
 
-<span class="c1"># define a certain number of PRNG key, one for each trajectory</span>
-<span class="n">key</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">PRNGKey</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+<span class="c1"># define a certain number of PRNG keys, one for each trajectory</span>
+<span class="n">key</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">key</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
 <span class="n">ntrajs</span> <span class="o">=</span> <span class="mi">100</span>
 <span class="n">keys</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">ntrajs</span><span class="p">)</span>
 
@@ -7791,18 +8452,26 @@ renderfig('jump-monitored-qubit-eta-trajs')
 <span class="n">method</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">method</span><span class="o">.</span><span class="n">EulerJump</span><span class="p">(</span><span class="n">dt</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">)</span>
 <span class="n">exp_ops</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">dag</span><span class="p">()</span> <span class="o">@</span> <span class="n">a</span><span class="p">]</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">jssesolve</span><span class="p">(</span>
-    <span class="n">H</span><span class="p">,</span> <span class="n">jump_ops</span><span class="p">,</span> <span class="n">psi0</span><span class="p">,</span> <span class="n">tsave</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span> <span class="n">save_states</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">exp_ops</span><span class="o">=</span><span class="n">exp_ops</span>
+    <span class="n">H</span><span class="p">,</span>
+    <span class="n">jump_ops</span><span class="p">,</span>
+    <span class="n">psi0</span><span class="p">,</span>
+    <span class="n">tsave</span><span class="p">,</span>
+    <span class="n">keys</span><span class="p">,</span>
+    <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span>
+    <span class="n">exp_ops</span><span class="o">=</span><span class="n">exp_ops</span><span class="p">,</span>
+    <span class="n">save_states</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">nmaxclick</span><span class="o">=</span><span class="n">n0</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
 </code></pre></div>
-<div class="highlight"><span class="filename">Output</span><pre><span></span><code>==== JSMESolveResult ====
-Method     : EulerJump
-Infos      : 1000 steps | infos shape (1000,)
-States     : QArray complex64 (100, 16, 1) | 2.0 Mb
-Expects    : Array complex64 (100, 1, 101) | 789.1 Kb
-Clicktimes : Array float32 (100, 1, 10000) | 38.1 Mb
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+<span class="go">==== JSSESolveResult ====</span>
+<span class="go">Method     : EulerJump</span>
+<span class="go">Infos      : 2000 steps | infos shape (100,)</span>
+<span class="go">States     : QArray complex64 (100, 1, 16, 1) | 12.5 Kb</span>
+<span class="go">Expects    : Array complex64 (100, 1, 101) | 78.9 Kb</span>
+<span class="go">Clicktimes : Array float32 (100, 1, 10) | 3.9 Kb</span>
 </code></pre></div>
-<h3 id="individual-trajectories-vs-average-trajectory-vs-lindblad-solution">Individual trajectories vs average trajectory vs Lindblad solution</h3>
+<h3 id="individual-and-averaged-trajectories">Individual and averaged trajectories</h3>
 <div class="highlight"><pre><span></span><code><span class="n">exps_adaga</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">expects</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">real</span>
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><span class="n">kw</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">lw</span><span class="o">=</span><span class="mf">1.5</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.8</span><span class="p">)</span>
@@ -7812,22 +8481,19 @@ Clicktimes : Array float32 (100, 1, 10000) | 38.1 Mb
     <span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">tsave</span><span class="p">,</span> <span class="n">exp</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s1">'Trajectory </span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span>
 
 <span class="c1"># average trajectory</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">tsave</span><span class="p">,</span> <span class="n">exps_adaga</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s1">'Average trajectory'</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'gray'</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">tsave</span><span class="p">,</span> <span class="n">exps_adaga</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Average trajectory'</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'gray'</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span>
 
 <span class="c1"># Lindblad solution</span>
-<span class="n">result_lindblad</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">mesolve</span><span class="p">(</span>
-    <span class="n">H</span><span class="p">,</span> <span class="n">jump_ops</span><span class="p">,</span> <span class="n">psi0</span><span class="p">,</span> <span class="n">tsave</span><span class="p">,</span> <span class="n">save_states</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">exp_ops</span><span class="o">=</span><span class="n">exp_ops</span>
-<span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span>
     <span class="n">tsave</span><span class="p">,</span>
-    <span class="n">result_lindblad</span><span class="o">.</span><span class="n">expects</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">real</span><span class="p">,</span>
+    <span class="n">n0</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">kappa</span> <span class="o">*</span> <span class="n">tsave</span><span class="p">),</span>
     <span class="n">ls</span><span class="o">=</span><span class="s1">'--'</span><span class="p">,</span>
-    <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s1">'Lindblad'</span><span class="p">,</span>
+    <span class="n">label</span><span class="o">=</span><span class="sa">r</span><span class="s1">'Lindblad, $n_0 e^{-\kappa t}$'</span><span class="p">,</span>
     <span class="n">color</span><span class="o">=</span><span class="s1">'gray'</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kw</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="n">plt</span><span class="o">.</span><span class="n">gca</span><span class="p">()</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">xlabel</span><span class="o">=</span><span class="sa">r</span><span class="s1">'time $t$'</span><span class="p">,</span> <span class="n">ylabel</span><span class="o">=</span><span class="sa">r</span><span class="s1">'$\langle a^\dagger a \rangle_t$'</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">gca</span><span class="p">()</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">xlabel</span><span class="o">=</span><span class="sa">r</span><span class="s1">'$t$'</span><span class="p">,</span> <span class="n">ylabel</span><span class="o">=</span><span class="sa">r</span><span class="s1">'$\langle a^\dagger a \rangle_t$'</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
 </code></pre></div>
 <!-- invisible-code-block: python
@@ -7835,6 +8501,7 @@ renderfig('jump-monitored-oscillator-trajs')
 -->
 
 <p><a class="glightbox" data-type="image" data-width="70%" href="../../figs_docs/jump-monitored-oscillator-trajs.png"><img alt="plot_jump_monitored_oscillator_trajs" class="fig" src="../../figs_docs/jump-monitored-oscillator-trajs.png" /></a></p>
+<p>Each trajectory is a staircase: the photon number stays constant between clicks, since the no-click evolution leaves a Fock state unchanged, and decreases by one at each click, with a click rate <span class="arithmatex">\(\kappa\braket{a^\dagger a}_t\)</span> that slows down as the oscillator empties. Averaging over the <span class="arithmatex">\(100\)</span> trajectories recovers the smooth exponential decay predicted by the Lindblad master equation, <span class="arithmatex">\(\braket{a^\dagger a}_t = n_0 e^{-\kappa t}\)</span>, up to statistical fluctuations that shrink as <span class="arithmatex">\(1/\sqrt{\text{ntrajs}}\)</span>.</p>
 
 
 
