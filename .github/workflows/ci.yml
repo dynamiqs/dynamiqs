@@ -1,16 +1,17 @@
 name: ci
 
 on:
-  push:
-    branches:
-      - main
+  # nightly on main instead of on every merge, which lands code that its pull request
+  # has already tested
+  schedule:
+    - cron: '17 3 * * *'
   pull_request:
     branches:
       - main
   workflow_dispatch:
 
 concurrency:
-  # cancel previous runs of this workflow (only for the same pull request, not for main)
+  # cancel previous runs of this workflow (only for the same pull request)
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
@@ -53,7 +54,7 @@ jobs:
         # highest runs on the latest Python, as recent JAX releases drop older ones.
         # lowest-direct installs the lowest versions that pyproject.toml allows for the
         # direct dependencies, to check that they install and work: a pull request only
-        # runs its first shard (added by `include`), main runs them all.
+        # runs its first shard (added by `include`), the nightly run runs them all.
         resolution: ${{ fromJSON(github.event_name == 'pull_request' && '["highest"]' || '["highest", "lowest-direct"]') }}
         group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
         include:
@@ -81,9 +82,9 @@ jobs:
       - name: List installed dependencies
         run: uv pip list
 
-      # The compiled programs are cached across runs: main fills the cache (see
-      # `save-jax-cache`), pull requests only read it. The entries are specific to the
-      # JAX version and to the CPU model, so a mismatch is a cache miss. The cache
+      # The compiled programs are cached across runs: the nightly run fills the cache
+      # (see `save-jax-cache`), pull requests only read it. The entries are specific to
+      # the JAX version and to the CPU model, so a mismatch is a cache miss. The cache
       # restarts empty every week, to drop the programs that no longer exist.
       - name: Get the week of the JAX compilation cache
         id: week
