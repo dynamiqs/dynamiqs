@@ -58,6 +58,7 @@ from ..core.diffrax_integrator import (
     mesolve_tsit5_integrator_constructor,
 )
 from ..core.expm_integrator import mesolve_expm_integrator_constructor
+from ..core.fixed_step_stochastic_integrator import set_chunk_nsteps
 from ..core.low_rank_integrator import mesolve_lowrank_integrator_constructor
 from ..core.montecarlo_integrator import (
     mesolve_diffusivemontecarlo_integrator_constructor,
@@ -250,7 +251,6 @@ def mesolve(
     Ls = [astimeqarray(L, 'jump_ops') for L in jump_ops]
     # the state fills its full matrix after one step, so it is never kept composite
     rho0 = asqarray(rho0)._materialize()
-    tsave = jnp.asarray(tsave)
 
     _exp_ops = None
     if exp_ops is not None:
@@ -269,7 +269,6 @@ def mesolve(
 
     # === check arguments
     _check_mesolve_args(H, Ls, rho0, _exp_ops)
-    tsave = check_times(tsave, 'tsave')
     check_options(options, 'mesolve')
     options = options.initialise()
 
@@ -279,6 +278,10 @@ def mesolve(
         sse_method = method.jsse_method
     elif isinstance(method, DiffusiveMonteCarlo):
         sse_method = method.dsse_method
+    options = set_chunk_nsteps(options, tsave, sse_method)
+
+    tsave = jnp.asarray(tsave)
+    tsave = check_times(tsave, 'tsave')
     if isinstance(sse_method, EulerJump | EulerMaruyama | Rouchon1):
         tsave = check_times_multiple_of(tsave, sse_method.dt, 'tsave')
 

@@ -36,6 +36,7 @@ from .._utils import (
 from ..core.fixed_step_stochastic_integrator import (
     dsmesolve_euler_maruyama_integrator_constructor,
     dsmesolve_rouchon1_integrator_constructor,
+    set_chunk_nsteps,
 )
 
 
@@ -263,6 +264,7 @@ def dsmesolve(
     _check_dsmesolve_args(H, Ls, etas, rho0, _exp_ops)
     check_options(options, 'dsmesolve')
     options = options.initialise()
+    options = set_chunk_nsteps(options, tsave, method)
 
     tsave = jnp.asarray(tsave)
     tsave = check_times(tsave, 'tsave')
