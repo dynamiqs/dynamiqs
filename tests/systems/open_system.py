@@ -163,9 +163,12 @@ class MixedOCavity(OCavity):
 
 class CompositeOCavity(CompositeMixin, OCavity):
     def Ls(self, params: PyTree) -> list[QArray | TimeQArray]:
+        # kappa enters a factor of the first operator and the coefficient of the
+        # second, so that the gradient test covers both
         a = jnp.sqrt(params.kappa) * dq.destroy(self.n, layout=self.layout)
         I = dq.eye(self.n, layout=self.layout)
-        return [dq.tensor(a, I, composite=True), dq.tensor(I, a, composite=True)]
+        _, b = dq.destroy(self.n, self.n, layout=self.layout, composite=True)
+        return [dq.tensor(a, I, composite=True), jnp.sqrt(params.kappa) * b]
 
     def _state(self, params: PyTree, t: float) -> QArray:
         rho_a = dq.coherent_dm(self.n, self._alpha(params, t))
