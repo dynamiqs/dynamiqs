@@ -2,9 +2,6 @@
 
 Every Dynamiqs solver is differentiable. You can compute the derivative of any quantity obtained from a simulation (an expectation value, a fidelity, a cost function) with respect to any parameter of the simulation (a Hamiltonian coefficient, a decay rate, the amplitudes of a pulse, the initial state), using the automatic differentiation of [JAX](https://docs.jax.dev/en/latest/automatic-differentiation.html). This tutorial explains how to compute gradients, how to choose the algorithm used to compute them, and how to use them to optimize parameters.
 
-!!! Warning "`dq.jsmesolve()` without dark counts"
-    With a zero dark count rate in `thetas`, reverse-mode differentiation of [`dq.jsmesolve()`][dynamiqs.jsmesolve], e.g. with `jax.grad()`, returns `nan`. Use forward mode instead, with `gradient=dq.gradient.Forward()`.
-
 ```python
 import jax
 import jax.numpy as jnp
@@ -90,7 +87,7 @@ Higher-order derivatives such as the Hessian computed by [`jax.hessian()`](https
 
 ## Choosing a gradient algorithm
 
-All solvers take a `gradient` argument that selects the algorithm used to differentiate through the integration. There are four options, defined in `dq.gradient`:
+All solvers take a `gradient` argument that selects the algorithm used to differentiate through the integration. There are four options for the time integration solvers, defined in `dq.gradient`:
 
 | Gradient | Differentiation mode | When to use it |
 | --- | --- | --- |
@@ -114,6 +111,8 @@ When `gradient` is not specified, a method-dependent default is used. The follow
 | [`Rouchon2`][dynamiqs.method.Rouchon2], [`Rouchon3`][dynamiqs.method.Rouchon3] | reverse only | **default** | :material-check: | |
 | [`LowRank`][dynamiqs.method.LowRank] | :material-check: | **default** | :material-check: | |
 | [`Expm`][dynamiqs.method.Expm] | **default** | | | |
+
+[`dq.steadystate()`][dynamiqs.steadystate] is an exception. Its default method, [`TimeEvolution`][dynamiqs.method.TimeEvolution], only supports `dq.gradient.Forward`, and [`LyapunovGMRES`][dynamiqs.method.LyapunovGMRES] uses a fifth option, [`dq.gradient.Implicit`][dynamiqs.gradient.Implicit], which differentiates the equation satisfied by the steady state instead of the iterations that reached it.
 
 Passing an unsupported option raises an error that lists the supported ones. The Monte Carlo methods [`JumpMonteCarlo`][dynamiqs.method.JumpMonteCarlo] and [`DiffusiveMonteCarlo`][dynamiqs.method.DiffusiveMonteCarlo] support the options of the method they use to sample trajectories. For the methods of the stochastic solvers, refer to the "Supported gradients" section of each method's documentation.
 
