@@ -476,9 +476,10 @@ def thermal_dm(dim: int | tuple[int, ...], nth: ArrayLike) -> QArray:
 
 def _single_thermal_dm(dim: int, nth: Array) -> QArray:
     """Returns the density matrix of a thermal state for a single mode."""
-    # compute the unnormalized diagonal elements of the density matrix
+    # compute the unnormalized diagonal elements of the density matrix, as powers of a
+    # ratio below 1: the powers of nth and 1 + nth can overflow
     fock_indices = jnp.arange(dim)
-    rho_diag = (nth**fock_indices) / ((1 + nth) ** (1 + fock_indices))
+    rho_diag = (nth / (1.0 + nth)) ** fock_indices
 
     # cast to complex dtype
     rho_diag = rho_diag.astype(cdtype())
