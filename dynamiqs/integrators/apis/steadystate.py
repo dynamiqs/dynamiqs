@@ -130,10 +130,10 @@ def steadystate(
             `result.extra`. Defaults to `None`.
         vectorized: If `True`, the master equation is solved by vectorizing the
             density matrix and Liouvillian, see [`dq.mesolve()`][dynamiqs.mesolve].
-            Defaults to `False`.
+            Ignored by `LyapunovGMRES`. Defaults to `False`.
         assume_hermitian: If `True`, the initial density matrix of the method is
             assumed to be Hermitian, see [`dq.mesolve()`][dynamiqs.mesolve].
-            Defaults to `True`.
+            Ignored by `LyapunovGMRES`. Defaults to `True`.
 
     Examples:
         ```python

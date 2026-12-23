@@ -43,13 +43,20 @@ class SteadyStateGMRESIntegrator(BaseIntegrator, MEInterface, SolveInterface):
         I = jnp.eye(n, dtype=cdtype()).reshape(-1)  # vec(I)
         # the initial guess does not change the solution
         rho0 = jax.lax.stop_gradient(self.y0.to_jax()).reshape(-1).astype(I.dtype)
-        M = self._preconditioner(H, Ls, I)
 
         # 2‖H‖ + 2Σ‖L_k‖² in spectral norm bounds the norm of the Lindbladian induced
         # by the Frobenius norm, as for `TimeEvolution`
         norm = 2 * jnp.abs(jnp.linalg.eigvalsh(H.to_jax())).max()
         norm += 2 * sum(jnp.linalg.eigvalsh((L.dag() @ L).to_jax()).max() for L in Ls)
-        tol = jax.lax.stop_gradient(self.method.atol + self.method.rtol * norm)
+
+        # the steady state does not depend on the time unit, so pick the one in which
+        # the Lindbladian is commensurate with the deflation term |I><I|
+        frequency = jax.lax.stop_gradient(norm) / n
+        H = H / frequency
+        Ls = [L / jnp.sqrt(frequency) for L in Ls]
+        tol = (self.method.atol + self.method.rtol * norm) / frequency
+        tol = jax.lax.stop_gradient(tol)
+        M = self._preconditioner(H, Ls, I)
 
         # L - |I><I| is invertible for a unique steady state, unlike L, and
         # (L - |I><I|)(rho) = -I at the unit-trace steady state
@@ -58,37 +65,60 @@ class SteadyStateGMRESIntegrator(BaseIntegrator, MEInterface, SolveInterface):
             Lrho = lindbladian(H, Ls, rho).to_jax().reshape(-1)
             return Lrho - (I @ x) * I
 
-        def solve(A, b, M, x0):  # noqa: ANN001, ANN202
-            # a zero b, e.g. a cotangent without sensitivity, would divide by zero
-            is_zero = jnp.all(b == 0)
-            b = jnp.where(is_zero, I, b)
-            # the tolerance scales with b, for the tangent solves
-            threshold = tol * jnp.linalg.norm(b) / jnp.linalg.norm(I)
-            stop = lambda x: jnp.linalg.norm(A(x) - b) <= threshold
+        def solve(A, b, M, x0, *, derivative):  # noqa: ANN001, ANN202
+            # GMRES has an absolute breakdown threshold, so it solves for a b of order
+            # one; a zero b, e.g. a cotangent without sensitivity, gives x = 0
+            scale = jnp.abs(b).max()
+            is_zero = scale == 0
+            scale = jnp.where(is_zero, 1, scale)
+            b = jnp.where(is_zero, I, b / scale)
+            b_norm = jnp.linalg.norm(b)
+
+            def stop(x: Array) -> Array:
+                # the tolerance scales with b, and for a derivative also with x:
+                # slow modes make x much larger than b, and round-off keeps the
+                # residual above a fraction of x
+                x_norm = jnp.linalg.norm(x) if derivative else 0.0
+                threshold = tol * jnp.maximum(b_norm, x_norm) / jnp.linalg.norm(I)
+                return jnp.linalg.norm(A(x) - b) <= threshold
+
             x, niter, converged = gmres(
                 A,
                 M,
                 b,
-                x0,
+                x0 / scale,
                 stop,
                 self.method.krylov_size,
                 self.method.recycling,
                 self.method.max_iter,
             )
-            return jnp.where(is_zero, 0, x), (niter, converged)
+            return jnp.where(is_zero, 0, scale * x), (niter, converged | is_zero)
+
+        def derivative_solve(A, b, M):  # noqa: ANN001, ANN202
+            # an unconverged derivative has no flag to report it, hence the NaN
+            x, (_, converged) = solve(A, b, M, jnp.zeros_like(b), derivative=True)
+            return jnp.where(converged, x, jnp.nan)
 
         def forward_solve(A, b):  # noqa: ANN001, ANN202
-            # the solution has trace -Tr[b]/n: 1 for the steady state
-            return solve(A, b, M, -rho0 * (I @ b) / n)
+            return derivative_solve(A, b, M)
 
         def transpose_solve(AT, b):  # noqa: ANN001, ANN202
             MT = jax.linear_transpose(M, b)
-            return solve(AT, b, lambda x: MT(x)[0], jnp.zeros_like(b))
+            return derivative_solve(AT, b, lambda x: MT(x)[0])
+
+        def root_solve(_, x0):  # noqa: ANN001, ANN202
+            x, (niter, converged) = solve(A, -I, M, x0, derivative=False)
+            # jax 0.10 cannot differentiate `custom_root` with a non-float aux
+            return x, jnp.array([niter, converged], jnp.float32)
+
+        def tangent_solve(A, b):  # noqa: ANN001, ANN202
+            return jax.lax.custom_linear_solve(A, b, forward_solve, transpose_solve)
 
         # implicit differentiation, with GMRES solves of A and A^T for the gradient
-        x, (niter, converged) = jax.lax.custom_linear_solve(
-            A, -I, forward_solve, transpose_solve, has_aux=True
+        x, (niter, converged) = jax.lax.custom_root(
+            lambda x: A(x) + I, rho0, root_solve, tangent_solve, has_aux=True
         )
+        niter, converged = niter.astype(int), converged.astype(bool)
         X = x.reshape(n, n)
         rho = 0.5 * (X + X.conj().mT)
         rho = asqarray(rho / jnp.trace(rho), dims=H.dims)
@@ -108,11 +138,15 @@ class SteadyStateGMRESIntegrator(BaseIntegrator, MEInterface, SolveInterface):
         # L(X) = S(X) + sum_k L_k X L_k^†, with S^-1 in the eigenbasis of Hnh and
         # Sherman-Morrison for |I><I|
         n = H.shape[-1]
-        LdL = sum([L.dag() @ L for L in Ls])
-        Hnh = -1j * H - 0.5 * LdL
+        LdL = sum([(L.dag() @ L).to_jax() for L in Ls])
+        Hnh = -1j * H.to_jax() - 0.5 * LdL
         # M changes the convergence of GMRES, not its solution
-        Hnh = jax.lax.stop_gradient(Hnh.to_jax())
+        LdL, Hnh = jax.lax.stop_gradient((LdL, Hnh))
         e, W = jnp.linalg.eig(Hnh)
+        # a dark state of Hnh has a purely imaginary eigenvalue, for which S is
+        # singular: give every eigenvalue a minimal decay rate
+        min_rate = 0.1 * jnp.linalg.norm(LdL) / n
+        e = jnp.minimum(e.real, -min_rate) + 1j * e.imag
         Winv = jnp.linalg.inv(W)
         e_sum = e[:, None] + e[None, :].conj()
 

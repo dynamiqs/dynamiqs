@@ -109,7 +109,7 @@ def _arnoldi(
         return (V, H, B), None
 
     (V, H, B), _ = jax.lax.scan(step, (V, H, B), jnp.arange(krylov_size - 1))
-    breakdown = H[-1, -1] <= _BREAKDOWN
+    breakdown = H[-1, -1].real <= _BREAKDOWN
     return V, H, B, beta, breakdown
 
 

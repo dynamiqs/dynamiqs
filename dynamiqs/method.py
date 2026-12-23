@@ -989,31 +989,30 @@ class LyapunovGMRES(Method):
     GMRES. The Lindbladian $\mathcal{L}$ is singular, so the method solves the deflated
     system
     $$
-        \mathcal{L}(\rho) - \tr{\rho}\, I = -I,
+        \mathcal{L}(\rho) - \sigma \tr{\rho}\, I = -\sigma I,
     $$
     whose unique solution is the unit-trace steady state when the steady state is
-    unique. GMRES is right-preconditioned by the inverse of the no-jump part
+    unique. The rate $\sigma = \|\mathcal{L}\| / n$ gives the trace term the units of
+    the Lindbladian, so the result does not depend on the frequency units.
+
+    GMRES is right-preconditioned by the inverse of the no-jump part
     $\mathcal{S}(X) = H_\mathrm{nh} X + X H_\mathrm{nh}^\dag$ of the Lindbladian, with
     $H_\mathrm{nh} = -iH - \frac12 \sum_k L_k^\dag L_k$. This Lyapunov equation is
     solved in the eigenbasis of $H_\mathrm{nh}$, diagonalized once, so each
-    application of the preconditioner costs a few $n\times n$ matrix products.
+    application of the preconditioner costs a few $n\times n$ matrix products. In the
+    preconditioner, every eigenvalue of $H_\mathrm{nh}$ is given a decay rate of at
+    least $0.1\,\|\sum_k L_k^\dag L_k\|_F / n$, so that it remains invertible when
+    $H_\mathrm{nh}$ has a dark state, as the vacuum for $H\propto a^\dag a$ and
+    $L\propto a$.
 
     The method stops when
     $$
-        \|\mathcal{L}(\rho) - (\tr{\rho} - 1) I\| \leq \mathrm{atol}
+        \|\mathcal{L}(\rho) - \sigma (\tr{\rho} - 1) I\| \leq \mathrm{atol}
         + \mathrm{rtol}\,\|\mathcal{L}\|,
     $$
     the stopping criterion of [`dq.method.TimeEvolution`][dynamiqs.method.TimeEvolution]
     up to the trace term, with the same norms: `rtol` is dimensionless and `atol` is
     a rate.
-
-    Warning: Dark states of the no-jump Hamiltonian
-        The preconditioner requires $\mathcal{S}$ to be invertible, i.e. no
-        eigenvalue of $H_\mathrm{nh}$ is purely imaginary. Such an eigenvalue is a
-        dark state of $H_\mathrm{nh}$, as the vacuum for $H\propto a^\dag a$ and
-        $L\propto a$, and the method then returns NaN with `result.infos.converged`
-        set to `False`. This happens whenever a state annihilated by every $L_k$ is
-        an eigenstate of $H$, as for an undriven lossy cavity or a decaying qubit.
 
     Args:
         atol: Absolute tolerance on the residual, in units of rate. Defaults to `0.0`.
@@ -1028,7 +1027,10 @@ class LyapunovGMRES(Method):
     Note-: Supported gradients
         This method supports differentiation with
         [`dq.gradient.Implicit`][dynamiqs.gradient.Implicit] (default). The tangent and
-        cotangent linear systems are solved with the same preconditioned GMRES.
+        cotangent linear systems are solved with the same preconditioned GMRES. Their
+        solution $x$ can be much larger than their right-hand side $b$, so their
+        tolerance is relative to the larger of the two. The gradient is NaN if one of
+        them does not converge.
     """
 
     atol: float = 0.0
