@@ -11,7 +11,7 @@ from jax import Array
 from jax._src.lib import xla_client
 from jaxtyping import PRNGKeyArray, PyTree
 
-from .._utils import obj_type_str
+from .._utils import cdtype, obj_type_str
 from ..method import Method, _DEAdaptiveStep
 from ..qarrays.qarray import QArray, QArrayLike
 from ..qarrays.utils import asqarray
@@ -45,6 +45,13 @@ def astimeqarray(x: QArrayLike | TimeQArray, argname: str) -> TimeQArray:
                 f'Argument `{argname}` must be a qarray-like or a timeqarray, but has'
                 f' type {obj_type_str(x)}.'
             ) from e
+
+
+def asinitialstate(x: QArrayLike) -> QArray:
+    # the state is complex during the solve, so it must be from the start
+    x = asqarray(x)
+    is_complex = jnp.issubdtype(x.dtype, jnp.complexfloating)
+    return x if is_complex else x * jnp.ones((), cdtype())
 
 
 def ispwc(x: TimeQArray) -> bool:

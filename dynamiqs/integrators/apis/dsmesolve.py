@@ -25,6 +25,7 @@ from ...qarrays.utils import asqarray
 from ...result import DSMESolveResult
 from ...time_qarray import TimeQArray
 from .._utils import (
+    asinitialstate,
     assert_method_supported,
     astimeqarray,
     attach_batch_indices,
@@ -245,7 +246,7 @@ def dsmesolve(
     Ls = [astimeqarray(L, 'jump_ops') for L in jump_ops]
     etas = np.asarray(etas)
     # the state fills its full matrix after one step, so it is never kept composite
-    rho0 = asqarray(rho0)._materialize()
+    rho0 = asinitialstate(rho0)._materialize()
     keys = jnp.asarray(keys)
 
     _exp_ops = None

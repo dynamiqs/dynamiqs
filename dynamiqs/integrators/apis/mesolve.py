@@ -42,6 +42,7 @@ from ...qarrays.utils import asqarray
 from ...result import MESolveLowRankResult, MESolveResult
 from ...time_qarray import TimeQArray
 from .._utils import (
+    asinitialstate,
     assert_method_supported,
     astimeqarray,
     broadcast_batched,
@@ -249,7 +250,7 @@ def mesolve(
     H = astimeqarray(H, 'H')
     Ls = [astimeqarray(L, 'jump_ops') for L in jump_ops]
     # the state fills its full matrix after one step, so it is never kept composite
-    rho0 = asqarray(rho0)._materialize()
+    rho0 = asinitialstate(rho0)._materialize()
     tsave = jnp.asarray(tsave)
 
     _exp_ops = None
