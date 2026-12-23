@@ -155,3 +155,14 @@ def test_cholesky_qr2(monkeypatch, backend, condition):
         b = a @ x0 + 1e-3 * (w - u @ (u.conj().T @ w))
         x = jax.scipy.linalg.solve_triangular(r, q.conj().T @ b)
         assert jnp.allclose(x, x0, rtol=1e-8, atol=0)
+
+
+@pytest.mark.run(order=TEST_LONG)
+def test_nan_eigh_raises(monkeypatch):
+    # on GPU, eigh can return NaN (jax-ml/jax#32641)
+    eigh = jnp.linalg.eigh
+    monkeypatch.setattr(jnp.linalg, 'eigh', lambda a: [x * jnp.nan for x in eigh(a)])
+    H, rho0 = dq.number(4), dq.fock_dm(4, 0)
+    method = LowRank(rank=2, ode_method=Tsit5(), key=jax.random.PRNGKey(0))
+    with pytest.raises(RuntimeError, match='jax-ml/jax#32641'):
+        dq.mesolve(H, [dq.destroy(4)], rho0, [0.0, 1.0], method=method)
