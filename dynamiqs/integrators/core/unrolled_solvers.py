@@ -42,6 +42,7 @@ from jax.experimental import layout
 from jaxtyping import Array, ArrayLike, PyTree
 
 from ..._utils import MIN_SIZE_ODD, odd_sized
+from ...gradient import Forward, Gradient
 
 
 def _combine(
@@ -88,15 +89,40 @@ def _row_major(x: PyTree) -> PyTree:
 
 
 def _odd_sized_trees(
-    fn: Callable, treedef: jtu.PyTreeDef, *trees: PyTree
+    fn: Callable, treedef: jtu.PyTreeDef, *trees: PyTree, min_size: int = 0
 ) -> tuple[PyTree, ...]:
     # `odd_sized` on each array of `trees` (each with structure `treedef`)
     arrays = [treedef.flatten_up_to(tree) for tree in trees]
-    outs = [odd_sized(fn, *xs) for xs in zip(*arrays, strict=True)]
+    outs = [odd_sized(fn, *xs, min_size=min_size) for xs in zip(*arrays, strict=True)]
     return tuple(treedef.unflatten(list(x)) for x in zip(*outs, strict=True))
 
 
+def _odd_sized_tangents(
+    fn: Callable, treedef: jtu.PyTreeDef, *trees: PyTree
+) -> tuple[PyTree, ...]:
+    # fn(*trees) for a linear fn as in `_odd_sized_trees`, with only its tangents
+    # written out by `_odd_sized_trees`. Under `jax.jacfwd`, XLA evaluates the
+    # tangents of a whole batch at once: e.g. 18 tangents of a 128 x 128 state,
+    # 294,912 elements, unrolled as large states are (1.2x slower solves on an A100).
+    # `custom_vmap` has no transpose rule, so this is only for forward-mode solves
+    # (`Forward` gradient), which cannot be differentiated in reverse mode.
+
+    @jax.custom_jvp
+    def odd_sized_tangents(*trees: PyTree) -> tuple[PyTree, ...]:
+        return fn(*trees)
+
+    @odd_sized_tangents.defjvp
+    def _(primals: tuple, tangents: tuple) -> tuple:
+        tangents_out = _odd_sized_trees(fn, treedef, *tangents, min_size=MIN_SIZE_ODD)
+        return odd_sized_tangents(*primals), tangents_out
+
+    return odd_sized_tangents(*trees)
+
+
 class _UnrolledERK(dx.AbstractERK):
+    # the gradient of the solve: a forward-mode solve writes its tangents out with an
+    # odd size (see `_odd_sized_tangents`)
+    gradient: Gradient | None = eqx.field(default=None, static=True)
     # the degree of the solver's interpolation, a polynomial of time (`_nodes`)
     _interpolation_degree: ClassVar[int]
 
@@ -212,20 +238,32 @@ class _UnrolledERK(dx.AbstractERK):
         # elements, by the kernel that evaluates the stage before it (see
         # `odd_sized`). The size is that of one batch element: under vmap, XLA sees
         # the whole batch, so a batch of smaller states keeps the unrolled kernels.
+        # In a forward-mode solve, the tangents of smaller states are too, when their
+        # whole batch is large and on one device (see `_odd_sized_tangents`).
         leaves, treedef = jtu.tree_flatten(y0)
         odd = all(x.size >= MIN_SIZE_ODD for x in leaves)
+        if odd:
+            write = _odd_sized_trees
+        elif isinstance(self.gradient, Forward):
+            write = _odd_sized_tangents
+        else:
+            write = None
 
         def odd_sized_stages(fn: Callable, *trees: PyTree) -> tuple[PyTree, ...]:
-            return _odd_sized_trees(fn, treedef, *trees) if odd else fn(*trees)
+            if write is None:
+                return fn(*trees)
+            return write(fn, treedef, *trees)
 
         def next_stage(k: PyTree, a: np.ndarray) -> tuple[PyTree, PyTree]:
             # the stage k, row-major, and the next stage input
             if not odd:
+                # row-major before the next stage input reads it
                 k = _row_major(k)
+            if write is None:
                 return k, _combine(y0, a, [*ks, k])
             # both written by one kernel
-            k, yi = _odd_sized_trees(
-                lambda y0, k, *ks: (k, _combine(y0, a, [*ks, k])), treedef, y0, k, *ks
+            k, yi = odd_sized_stages(
+                lambda y0, k, *ks: (k, _combine(y0, a, [*ks, k])), y0, k, *ks
             )
             return _row_major(k), yi
 
@@ -250,11 +288,12 @@ class _UnrolledERK(dx.AbstractERK):
         y_error = _dot(tableau.b_error, ks)
         # large states: the dense output at fixed times of the step, since XLA copies
         # each odd-sized stage for Diffrax's save loop (see `_NodesInterpolation`)
-        if odd:
-            degree = self._interpolation_degree
-            dense = _nodes(self.interpolation_cls, degree, y0, y1, ks)
-        else:
-            dense = _Stages(tuple(ks))
+        degree = self._interpolation_degree
+        dense = (
+            _nodes(self.interpolation_cls, degree, y0, y1, ks)
+            if odd
+            else _Stages(tuple(ks))
+        )
         dense_info = dict(y0=y0, y1=y1, k=dense)
         new_solver_state = (jnp.array(False), fs[-1]) if fsal else None
         return y1, y_error, dense_info, new_solver_state, dx.RESULTS.successful
@@ -400,6 +439,7 @@ class _NodesInterpolation(dx.AbstractLocalInterpolation):
     t0: RealScalarLike  # ty: ignore[incompatible-attribute-override]
     t1: RealScalarLike  # ty: ignore[incompatible-attribute-override]
     y0: Y
+    y1: Y
     k: _Nodes
 
     def evaluate(
@@ -418,13 +458,13 @@ class _NodesInterpolation(dx.AbstractLocalInterpolation):
                     weight = weight * (theta - other) / (node - other)
             lagrange.append(weight)
 
-        def leaf(y0: Array, k0: Array, *values: Array) -> Array:
+        def leaf(y0: Array, y1: Array, k0: Array, *values: Array) -> Array:
             total = y0 + theta * k0
-            for weight, value in zip(lagrange, values, strict=True):
+            for weight, value in zip(lagrange, [*values, y1 - y0 - k0], strict=True):
                 total = total + weight * value
             return total.astype(y0.dtype)
 
-        return jtu.tree_map(leaf, self.y0, self.k.k0, *self.k.values)
+        return jtu.tree_map(leaf, self.y0, self.y1, self.k.k0, *self.k.values)
 
 
 @cache
@@ -470,7 +510,8 @@ def _nodes(
     # nodes, for the interpolation `base` of degree `degree` (`_NodesInterpolation`)
     dtype = np.finfo(jtu.tree_leaves(y0)[0].dtype).dtype
     nodes, w = _node_weights(base, len(ks), degree, dtype)
-    values = tuple(_dot(row, [y0, y1, *ks]) for row in w)
+    # the last node is the end of the step, where g = y1 - y0 - k[0]
+    values = tuple(_dot(row, [y0, y1, *ks]) for row in w[:-1])
     return _Nodes(ks[0], values, nodes)
 
 
@@ -483,7 +524,7 @@ def _interpolation(
         *, t0: RealScalarLike, t1: RealScalarLike, y0: Y, y1: Y, k: PyTree
     ) -> dx.AbstractLocalInterpolation:
         if type(k) is _Nodes:
-            return _NodesInterpolation(t0, t1, y0, k)
+            return _NodesInterpolation(t0, t1, y0, y1, k)
         if type(k) is _Stages:
             return _StagesInterpolation(t0, t1, y0, y1, k, base, zero)
         return base(t0=t0, t1=t1, y0=y0, y1=y1, k=k)

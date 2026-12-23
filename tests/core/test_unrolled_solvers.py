@@ -6,6 +6,7 @@ import optimistix as optx
 import pytest
 
 import dynamiqs as dq
+from dynamiqs._utils import odd_sized
 from dynamiqs.integrators.core import unrolled_solvers
 from dynamiqs.integrators.core.unrolled_solvers import _UnrolledERK
 
@@ -117,6 +118,7 @@ def _dense_output():
 
 
 @pytest.mark.run(order=TEST_INSTANT)
+@pytest.mark.usefixtures('_double_precision')
 @pytest.mark.parametrize(
     ('unrolled', 'diffrax'),
     [
@@ -131,8 +133,9 @@ def test_unrolled_interpolation(unrolled, diffrax, nodes):
     # stacked stages: from the stages kept apart (without the inputs whose weight is
     # always zero), and from the values at the nodes (large states)
     nk = len(diffrax.tableau.c) + 1
-    keys = jax.random.split(jax.random.key(0), nk + 2)
-    y0, y1, *ks = [dq.random.complex(key, (3, 2)) for key in keys]
+    keys = jax.random.split(jax.random.key(0), nk + 1)
+    y0, *ks = [dq.random.complex(key, (3, 2)) for key in keys]
+    y1 = y0 + jnp.tensordot(diffrax.tableau.b_sol, jnp.stack(ks), axes=1)
     times = dict(t0=0.2, t1=0.7)
     if nodes:
         degree = unrolled._interpolation_degree
@@ -143,9 +146,9 @@ def test_unrolled_interpolation(unrolled, diffrax, nodes):
     reference = diffrax.interpolation_cls(**times, y0=y0, y1=y1, k=jnp.stack(ks))
     for t in (0.2, 0.33, 0.5, 0.7):
         value = interpolation.evaluate(t)
-        assert jnp.allclose(value, reference.evaluate(t), rtol=1e-5, atol=1e-6)
+        assert jnp.allclose(value, reference.evaluate(t), rtol=1e-10, atol=1e-10)
     increment = interpolation.evaluate(0.3, 0.6)
-    assert jnp.allclose(increment, reference.evaluate(0.3, 0.6), rtol=1e-5, atol=1e-6)
+    assert jnp.allclose(increment, reference.evaluate(0.3, 0.6), rtol=1e-10, atol=1e-10)
 
 
 @pytest.mark.run(order=TEST_LONG)
@@ -171,7 +174,7 @@ def test_unrolled_dense_output(monkeypatch, nodes):
 
     monkeypatch.setattr(unrolled_solvers, '_nodes', spy)
     if nodes:
-        monkeypatch.setattr(unrolled_solvers, '_MIN_SIZE_ODD_STAGES', 0)
+        monkeypatch.setattr(unrolled_solvers, 'MIN_SIZE_ODD', 0)
     jax.clear_caches()
     expects_unrolled, steps_unrolled, states_unrolled, clicktimes_unrolled = (
         _dense_output()
@@ -206,6 +209,47 @@ def test_odd_sized_stages_match(monkeypatch):
     values_odd, steps_odd = run()
     assert jnp.array_equal(steps_odd, steps)
     assert jnp.allclose(values_odd, values, rtol=1e-12)
+
+
+@pytest.mark.run(order=TEST_LONG)
+@pytest.mark.usefixtures('_double_precision')
+def test_odd_sized_tangents_match(monkeypatch):
+    # forward-mode solves write the tangents of small states out with an odd number of
+    # elements when a batch of them is large: forced here on 2 tangents of a state of
+    # 64 elements, the Jacobian is unchanged
+    monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
+
+    def run():
+        # the Jacobian, and whether its program writes arrays out with an odd size
+        jax.clear_caches()
+        solve = _solve(dq.gradient.Forward())
+        jacobian = jax.jit(jax.jacfwd(lambda x: solve(x[0] * x[1])[0]))
+        x = jnp.array([1.3, 1.0])
+        return jacobian(x), 'optimization_barrier' in jacobian.lower(x).as_text()
+
+    jacobian, odd = run()
+    monkeypatch.setattr(unrolled_solvers, 'MIN_SIZE_ODD', 100)
+    jacobian_odd, odd_tangents = run()
+    assert not odd
+    assert odd_tangents
+    assert jnp.allclose(jacobian_odd, jacobian, rtol=1e-12)
+
+
+@pytest.mark.run(order=TEST_INSTANT)
+def test_odd_sized_keeps_sharded_batch():
+    # a batch of small states is written out with an odd size only on one device:
+    # flattened, a batch split across devices would no longer be split evenly
+    shd = jax.sharding
+    mesh = shd.AbstractMesh((2,), ('batch',), axis_types=(shd.AxisType.Auto,))
+    sharding = shd.NamedSharding(mesh, shd.PartitionSpec('batch'))
+    stage = jax.vmap(lambda x: odd_sized(lambda x: (2 * x,), x, min_size=100))
+
+    def odd(**kwargs):
+        batch = jax.ShapeDtypeStruct((4, 8, 8), jnp.complex64, **kwargs)
+        return 'optimization_barrier' in str(jax.make_jaxpr(stage)(batch))
+
+    assert odd()
+    assert not odd(sharding=sharding)
 
 
 @pytest.mark.run(order=TEST_LONG)
