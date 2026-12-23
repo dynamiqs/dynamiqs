@@ -1207,10 +1207,10 @@ def entropy_relative(rho: QArrayLike, sigma: QArrayLike) -> Array:
         The relative entropy is not symmetric.
 
     Warning:
-        Eigenvalues within their rounding error are treated as null. This error is
-        relative for a diagonal matrix, and up to about $n\epsilon$ otherwise, with
-        $\epsilon$ the machine precision of the data type. The result is infinite if the
-        weight of $\rho$ outside the support of $\sigma$ exceeds $n\epsilon$.
+        Eigenvalues below $n\epsilon$ are treated as null, with $\epsilon$ the machine
+        precision of the data type, except for a diagonal matrix, whose eigenvalues are
+        exact. The result is infinite if the weight of $\rho$ outside the support of
+        $\sigma$ exceeds $n\epsilon$.
 
     Examples:
         State with respect to itself:
@@ -1256,9 +1256,8 @@ def entropy_relative(rho: QArrayLike, sigma: QArrayLike) -> Array:
     #   sigma= Σ_j s_j |s_j⟩⟨s_j|
     # rvals/svals: eigenvalues r_i, s_j  (last axis)
     # rvecs/svecs: eigenvectors |r_i⟩, |s_j⟩ as columns (last two axes form matrices)
-    # snull/rnull: which eigenvalues are null
-    svals, svecs, snull = _eigh_null(sigma.to_jax())
-    rvals, rvecs, rnull = _eigh_null(rho.to_jax())
+    svals, svecs = sigma._eigh()
+    rvals, rvecs = rho._eigh()
 
     # overlap probabilities between eigenbases: P_{ij} = |⟨r_i|s_j⟩|^2
     # we form the matrix of overlaps ⟨r_i|s_j⟩ as rvecs† svecs.
@@ -1266,7 +1265,13 @@ def entropy_relative(rho: QArrayLike, sigma: QArrayLike) -> Array:
     # up to a global conjugation, and taking |·|^2 removes that phase anyway.
     P = jnp.abs(rvecs.mT @ svecs.conj()) ** 2  # shape (..., n, n)
 
-    # null eigenvalues are replaced by 1 before the log, which keeps the gradient finite
+    # a null eigenvalue comes out of the eigensolver as a rounding error of either
+    # sign, so the supports of rho and sigma are defined up to a tolerance. The
+    # eigenvalues of a diagonal matrix have no rounding error, and can be small. Null
+    # eigenvalues are replaced by 1 before the log, which keeps the gradient finite.
+    tol = rvals.shape[-1] * jnp.finfo(rvals.dtype).eps
+    rnull = rvals <= jnp.where(_isdiag(rho.to_jax()), 0, tol)[..., None]
+    snull = svals <= jnp.where(_isdiag(sigma.to_jax()), 0, tol)[..., None]
     nrvals = jnp.where(rnull, 1, rvals)
     nsvals = jnp.where(snull, 1, svals)
 
@@ -1280,21 +1285,12 @@ def entropy_relative(rho: QArrayLike, sigma: QArrayLike) -> Array:
     outside = (P * snull[..., None, :]).sum(-1)  # shape (..., n)
     weight = jnp.where(rnull, 0, rvals * outside).sum(-1)  # shape (...)
 
-    tol = rvals.shape[-1] * jnp.finfo(rvals.dtype).eps
     return jnp.where(weight > tol, jnp.inf, S)
 
 
-def _eigh_null(x: Array) -> tuple[Array, Array, Array]:
-    # The eigenvalues and eigenvectors of a density matrix, and which eigenvalues are
-    # null. A null eigenvalue comes out of the eigensolver as a rounding error of either
-    # sign, and so can a small one. So each eigenvalue is computed again as v† x v. Its
-    # rounding error is relative to the size of its terms: the small eigenvalues of a
-    # diagonal x are exact. The rounding error on v itself adds a term in tol².
-    vecs = jnp.linalg.eigh(x)[1]
-    vals = (vecs.conj() * (x @ vecs)).sum(-2).real
-    size = (jnp.abs(vecs) * (jnp.abs(x) @ jnp.abs(vecs))).sum(-2)
-    tol = vals.shape[-1] * jnp.finfo(vals.dtype).eps
-    return vals, vecs, vals <= tol * size + tol**2
+def _isdiag(x: Array) -> Array:
+    # whether each matrix of a batch is diagonal
+    return ((x == 0) | jnp.eye(x.shape[-1], dtype=bool)).all((-2, -1))
 
 
 def bloch_coordinates(x: QArrayLike) -> Array:
