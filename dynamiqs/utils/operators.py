@@ -7,6 +7,7 @@ import jax.numpy as jnp
 from jax.typing import ArrayLike
 
 from .._utils import cdtype
+from ..qarrays.composite_qarray import get_composite
 from ..qarrays.layout import Layout, dense, get_layout
 from ..qarrays.materialized_qarray import MaterializedQArray
 from ..qarrays.qarray import QArray, QArrayLike, get_dims
@@ -301,8 +302,15 @@ def destroy(
          [    ⋅         ⋅         ⋅         ⋅     1.   +0.j     ⋅    ]
          [    ⋅         ⋅         ⋅         ⋅         ⋅     1.414+0.j]
          [    ⋅         ⋅         ⋅         ⋅         ⋅         ⋅    ]]
-    """
+
+        With `composite=True`, each operator is stored as its factors:
+        >>> a, b = dq.destroy(2, 3, composite=True)
+        >>> a
+        CompositeQArray: shape=(6, 6), dims=(2, 3), dtype=complex64, layout=dia, n_terms=1
+          term[0]: coeff=1.0, op_dims=((2,), (3,))
+    """  # noqa: E501
     layout = get_layout(layout)
+    composite = get_composite(composite)
 
     def destroy_single(dim: int) -> QArray:
         diag = jnp.sqrt(jnp.arange(1, dim, dtype=cdtype()))
@@ -388,6 +396,7 @@ def create(
          [    ⋅         ⋅         ⋅         ⋅     1.414+0.j     ⋅    ]]
     """
     layout = get_layout(layout)
+    composite = get_composite(composite)
 
     def create_single(dim: int) -> QArray:
         diag = jnp.sqrt(jnp.arange(1, dim, dtype=cdtype()))
@@ -601,6 +610,7 @@ def number(
          [  ⋅      ⋅      ⋅      ⋅      ⋅    2.+0.j]]
     """  # noqa: E501
     layout = get_layout(layout)
+    composite = get_composite(composite)
 
     def number_single(dim: int) -> QArray:
         diag = jnp.arange(0, dim, dtype=cdtype())
@@ -973,8 +983,8 @@ def hadamard(n: int = 1, *, composite: bool | None = None) -> QArray:
 
     Args:
         n: Number of qubits to act on.
-        composite: Whether to store each operator as its factors (`True`, `False`
-            or `None`). If `None`, uses the default set by
+        composite: Whether to store the operator as its factors (`True`, `False` or
+            `None`). If `None`, uses the default set by
             [`dq.set_composite()`][dynamiqs.set_composite]. Ignored for a single qubit.
 
     Returns:

@@ -170,8 +170,12 @@ class CompositeOCavity(OCavity):
         return params.delta * (N_a + 2 * N_b)
 
     def Ls(self, params: PyTree) -> list[QArray | TimeQArray]:
-        a, b = dq.destroy(self.n, self.n, layout=self.layout, composite=True)
-        return [jnp.sqrt(params.kappa) * a, jnp.sqrt(params.kappa) * b]
+        # kappa enters a factor of the first operator and the coefficient of the
+        # second, so that the gradient test covers both
+        a = jnp.sqrt(params.kappa) * dq.destroy(self.n, layout=self.layout)
+        I = dq.eye(self.n, layout=self.layout)
+        _, b = dq.destroy(self.n, self.n, layout=self.layout, composite=True)
+        return [dq.tensor(a, I, composite=True), jnp.sqrt(params.kappa) * b]
 
     def y0(self, params: PyTree) -> QArray:
         alpha0 = params.alpha0

@@ -193,8 +193,8 @@ def test_number():
     )
 
 
-# the last operator of each multi-mode constructor, the one with the most
-# non-identity factors for the fermionic modes
+# one operator per constructor: the last of each tuple, which has the longest
+# Jordan-Wigner string for the fermionic modes
 MULTI_MODE_OPERATORS = {
     'destroy': lambda composite: dq.destroy(3, 4, composite=composite)[-1],
     'create': lambda composite: dq.create(3, 4, composite=composite)[-1],
@@ -214,6 +214,13 @@ def test_multi_mode_composite(build):
     expected = build(composite=False)
     assert type(x) is CompositeQArray
     assert jnp.allclose(x.to_jax(), expected.to_jax())
+
+
+@pytest.mark.run(order=TEST_INSTANT)
+@pytest.mark.parametrize('constructor', [dq.destroy, dq.create, dq.number])
+def test_single_mode_invalid_composite(constructor):
+    with pytest.raises(TypeError, match='Argument `composite`'):
+        constructor(3, composite='yes')
 
 
 @pytest.mark.run(order=TEST_INSTANT)
