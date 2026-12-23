@@ -5,7 +5,7 @@ import pytest
 from jax import Array
 
 import dynamiqs as dq
-from dynamiqs.qarrays.composite_qarray import CompositeQArray, CompositeTerm
+from dynamiqs.qarrays.composite_qarray import CompositeQArray, CompositeTerm, _devices
 from dynamiqs.qarrays.layout import Layout
 from dynamiqs.qarrays.materialized_qarray import MaterializedQArray
 
@@ -713,3 +713,325 @@ def test_addscalar_dia_warns_and_converts_to_dense():
     assert type(shifted) is CompositeQArray
     assert shifted.layout is dq.dense
     assert np.allclose(shifted.to_jax(), oracle + y)
+
+
+# === binary algebra ===
+# each operation is compared with the same one on the materialized operands; dia
+# rows use operators with few diagonals, which keep the eager kernels fast
+
+
+def _factorizations_composite(seed: int) -> CompositeQArray:
+    # dims (2, 3, 4) factorized as (2,)(3,)(4,), (2, 3)(4,) and (2,)(3, 4), so that
+    # two terms share both, one or none of their inner boundaries; batch shape (4,)
+    k0, k1, k2, k3, k4, k5, k6, k7 = jax.random.split(jax.random.key(seed), 8)
+    A0 = dq.asqarray(dq.random.complex(k0, (2, 2)))
+    B0 = dq.asqarray(dq.random.complex(k1, (3, 3)))
+    C0 = dq.asqarray(dq.random.complex(k2, (4, 4, 4)))
+    AB1 = dq.asqarray(dq.random.complex(k3, (6, 6)), dims=(2, 3))
+    C1 = dq.asqarray(dq.random.complex(k4, (4, 4)))
+    A2 = dq.asqarray(dq.random.complex(k5, (2, 2)))
+    BC2 = dq.asqarray(dq.random.complex(k6, (12, 12)), dims=(3, 4))
+    terms = (
+        CompositeTerm((A0, B0, C0), 1.5),
+        CompositeTerm((AB1, C1), dq.random.complex(k7, 4)),
+        CompositeTerm((A2, BC2), 0.5j),
+    )
+    return CompositeQArray((2, 3, 4), terms)
+
+
+def _shared_boundary_composite(seed: int) -> CompositeQArray:
+    # the terms (2,)(3,)(4,) and (2, 3)(4,) of `_factorizations_composite`: every
+    # pair of terms shares the boundary before the subsystem of dimension 4
+    return CompositeQArray((2, 3, 4), _factorizations_composite(seed).terms[:2])
+
+
+@pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.parametrize(
+    ('build_x', 'build_y', 'method', 'stays_lazy'),
+    [
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda: _factorizations_composite(1),
+            lambda x, y: x + y,
+            True,
+            id='add',
+        ),
+        pytest.param(
+            lambda: _shared_boundary_composite(0),
+            lambda: _shared_boundary_composite(1),
+            lambda x, y: x @ y,
+            True,
+            id='matmul',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda: _factorizations_composite(1),
+            lambda x, y: x @ y,
+            False,
+            id='matmul-no-shared-boundary',
+        ),
+        pytest.param(
+            lambda: _shared_boundary_composite(0),
+            lambda: _shared_boundary_composite(1),
+            lambda x, y: x.elmul(y),
+            True,
+            id='elmul',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda: _factorizations_composite(1),
+            lambda x, y: x.elmul(y),
+            False,
+            id='elmul-no-shared-boundary',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            _hermitian_term_composite,
+            lambda x, y: x & y,
+            True,
+            id='and',
+        ),
+        pytest.param(
+            lambda: _batched_composite(dq.dense)[0],
+            lambda: _batched_composite(dq.dia)[0],
+            lambda x, y: x & y,
+            True,
+            id='and-mixed',
+        ),
+    ],
+)
+def test_composite_operations_match_materialized(build_x, build_y, method, stays_lazy):
+    x, y = build_x(), build_y()
+
+    result = method(x, y)
+
+    expected = method(x._materialize(), y._materialize())
+    assert isinstance(result, CompositeQArray) is stays_lazy
+    assert result.shape == expected.shape
+    assert result.dims == expected.dims
+    assert result.dtype == expected.dtype
+    assert result.layout is expected.layout
+    assert jnp.allclose(result.to_jax(), expected.to_jax(), atol=1e-4)
+
+
+def _operator(dims: tuple[int, ...]) -> MaterializedQArray:
+    n = np.prod(dims)
+    return dq.asqarray(dq.random.complex(jax.random.key(0), (n, n)), dims=dims)
+
+
+def _density_matrix(dims: tuple[int, ...]) -> MaterializedQArray:
+    n = np.prod(dims)
+    return dq.asqarray(dq.random.complex(jax.random.key(0), (4, n, n)), dims=dims)
+
+
+def _ladder_composite() -> CompositeQArray:
+    # a ⊗ b† + 0.5j a†a ⊗ b: dia factors with non-zero offsets and no symmetry, so
+    # that a transposed operator or a swapped axis changes the product. The first `a`
+    # has batch shape (2, 1), which broadcasts against the (4,) of `_density_matrix`
+    a, b = dq.destroy(2, layout=dq.dia), dq.destroy(3, layout=dq.dia)
+    batched_a = a * jnp.array([1.0, 2.0j])[:, None, None, None]
+    terms = (CompositeTerm((batched_a, b.dag())), CompositeTerm((a.dag() @ a, b), 0.5j))
+    return CompositeQArray((2, 3), terms)
+
+
+@pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.parametrize(
+    ('build', 'method', 'route'),
+    [
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda x: _operator(x.dims) + x,
+            'lazy',
+            id='radd-operator',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda x: sum([x, x]),
+            'lazy',
+            id='sum',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda x: x + dq.fock(x.dims, (0, 1, 2)),
+            'materialized',
+            id='add-ket',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda x: x + _operator(x.dims).to_jax(),
+            'materialized',
+            id='add-array',
+        ),
+        pytest.param(
+            _ladder_composite,
+            lambda x: x @ _density_matrix(x.dims),
+            'kernel',
+            id='matmul-dia',
+        ),
+        pytest.param(
+            _ladder_composite,
+            lambda x: _density_matrix(x.dims) @ x,
+            'kernel',
+            id='rmatmul-dia',
+        ),
+        pytest.param(
+            lambda: _batched_composite(dq.dia)[0],
+            lambda x: x @ dq.tensor(dq.destroy(2), dq.destroy(3)),
+            'materialized',
+            id='matmul-dia-operand',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda x: x @ _density_matrix(x.dims).to_jax(),
+            'kernel',
+            id='matmul-array',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda x: _density_matrix(x.dims) @ x,
+            'kernel',
+            id='rmatmul',
+        ),
+        pytest.param(
+            lambda: _batched_composite(dq.dia)[0],
+            lambda x: dq.tensor(dq.destroy(2), dq.destroy(3)) @ x,
+            'materialized',
+            id='rmatmul-dia-operand',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda x: x & dq.destroy(5),
+            'lazy',
+            id='and-operator',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda x: dq.destroy(5) & x,
+            'lazy',
+            id='rand-operator',
+        ),
+        pytest.param(
+            lambda: _factorizations_composite(0),
+            lambda x: x & dq.fock(5, 0),
+            'materialized',
+            id='and-ket',
+        ),
+        pytest.param(
+            lambda: _batched_composite(dq.dia)[0],
+            lambda x: _operator(x.dims).elmul(x),
+            'materialized',
+            id='relmul-dia',
+        ),
+    ],
+)
+def test_materialized_operations_match_materialized(build, method, route, monkeypatch):
+    # `route` is how the result is computed: term-wise ('lazy'), mode by mode into a
+    # materialized qarray ('kernel'), or on the full matrix ('materialized')
+    x = build()
+    materialize = CompositeQArray._materialize
+    calls = []
+
+    def _spy(self):
+        calls.append(self)
+        return materialize(self)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(CompositeQArray, '_materialize', _spy)
+        result = method(x)
+
+    expected = method(x._materialize())
+    assert isinstance(result, CompositeQArray) is (route == 'lazy')
+    assert bool(calls) is (route == 'materialized')
+    assert result.shape == expected.shape
+    assert result.dims == expected.dims
+    assert result.dtype == expected.dtype
+    assert result.layout is expected.layout
+    assert jnp.allclose(result.to_jax(), expected.to_jax(), atol=1e-4)
+
+
+@pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.parametrize('layout', [dq.dense, dq.dia])
+def test_composite_operations_jit_and_grad(layout):
+    rho = _density_matrix((2, 3)).to_jax()
+
+    def loss(g, materialize):
+        # `g` enters both an operator and a coefficient
+        a, b = dq.destroy(2, layout=layout), dq.destroy(3, layout=layout)
+        terms = (
+            CompositeTerm((g * a, b.dag())),
+            CompositeTerm((a.dag() @ a, b), 1j * g),
+        )
+        x = CompositeQArray((2, 3), terms)
+        if materialize:
+            x = x._materialize()
+        y = x @ x + x.elmul(x) - x
+        outputs = (y & a, y @ rho, rho @ y)
+        return sum(jnp.sum(jnp.abs(output.to_jax()) ** 2) for output in outputs)
+
+    grad = jax.jit(jax.grad(loss), static_argnums=1)
+
+    assert jnp.allclose(grad(0.7, False), grad(0.7, True), rtol=1e-4)
+
+
+@pytest.mark.run(order=TEST_SHORT)
+def test_devices_ignores_uncommitted_arrays():
+    # only a committed array pins its device, so only those can conflict
+    x = dq.destroy(2)
+    device = jax.devices()[0]
+
+    assert _devices(x) == set()
+    assert _devices(jax.device_put(x, device)) == {device}
+
+
+@pytest.mark.run(order=TEST_SHORT)
+def test_add_mixed_layouts_warns_and_converts_to_dense():
+    x, _ = _batched_composite(dq.dense)
+    y, _ = _batched_composite(dq.dia)
+
+    with pytest.warns(UserWarning, match='converted to dense layout'):
+        total = x + y
+
+    assert type(total) is CompositeQArray
+    assert total.layout is dq.dense
+    assert jnp.allclose(total.to_jax(), x.to_jax() + y.to_jax())
+
+
+@pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.parametrize(
+    ('method', 'error', 'match'),
+    [
+        pytest.param(
+            lambda x: x + dq.eye(x.shape[-1]),
+            ValueError,
+            'incompatible Hilbert space dimensions',
+            id='add-dims',
+        ),
+        pytest.param(
+            lambda x: x + x[:3], TypeError, 'incompatible shapes', id='add-batch'
+        ),
+        pytest.param(
+            lambda x: x @ dq.eye(x.shape[-1]),
+            ValueError,
+            'incompatible Hilbert space dimensions',
+            id='matmul-dims',
+        ),
+        # the materialized operand comes first, as in `materialized + materialized`
+        pytest.param(
+            lambda x: dq.eye(x.shape[-1]) + x,
+            ValueError,
+            r'Got \(24,\) and \(2, 3, 4\)',
+            id='radd-dims',
+        ),
+        pytest.param(
+            lambda x: dq.eye(x.shape[-1]).elmul(x),
+            ValueError,
+            r'Got \(24,\) and \(2, 3, 4\)',
+            id='relmul-dims',
+        ),
+    ],
+)
+def test_operations_reject_invalid_operand(method, error, match):
+    x = _factorizations_composite(0)
+
+    with pytest.raises(error, match=match):
+        method(x)
