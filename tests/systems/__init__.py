@@ -5,6 +5,7 @@ from .open_system import (
     dense_nojump_cavity,
     dense_ocavity,
     dense_odriven_cavity,
+    dense_ringup_ocavity,
     dia_nojump_cavity,
     dia_ocavity,
     dia_odriven_cavity,
