@@ -64,11 +64,36 @@ def test_step_after_accepted_step(errors, expected):
     )
 
 
+@pytest.mark.run(order=TEST_INSTANT)
+@pytest.mark.parametrize('ulps', [4, 1])
+def test_step_after_rejected_step_of_few_ulps(ulps):
+    # a rejected step of a few ULP of the time: the factor times its length rounds
+    # back to the same end (4 ULP), or to an empty step (1 ULP)
+    controller, _ = controllers()
+    term = dx.ODETerm(lambda t, y, args: -y)  # noqa: ARG005
+    y = jnp.array([1.0, 1.0])
+    t0 = jnp.array(100.0)
+    ulp = jnp.spacing(t0)
+    t1 = t0 + ulps * ulp
+    _, state = controller.init(term, t0, t1, y, ulps * ulp, None, term.vf, 5)
+    # a scaled error just above 1 asks for a factor just below `safety_factor`, a
+    # large one for `min_factor`
+    error = 1.1 if ulps == 4 else 1e6
+    y_error = jnp.full(2, error * 2 * TOL)
+    keep_step, next_t0, next_t1, *_ = controller.adapt_step_size(
+        t0, t1, y, y, None, y_error, 5, state
+    )
+    assert not keep_step
+    assert next_t0 == t0
+    # one ULP shorter, or one ULP long if the rejected step was already that short
+    assert next_t1 == t0 + max(ulps - 1, 1) * ulp
+
+
 diffrax_rejects_steps = pytest.mark.xfail(
     reason="Diffrax's controller never shrinks the step after an accepted step, so "
     'it rejects about one step out of five here; an XPASS means the installed '
     'Diffrax does it: raise the `diffrax` lower bound to that release, then remove '
-    '`_PIDController`',
+    'the shrink after an accepted step from `_PIDController`',
     raises=AssertionError,
     strict=True,
 )
