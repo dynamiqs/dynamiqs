@@ -118,7 +118,7 @@ The **Dynamiqs** Python API features two main types of functions: solvers of dif
         - MESolveLowRankResult
         - SEPropagatorResult
         - MEPropagatorResult
-        - MESteadyStateResult
+        - SteadyStateResult
         - FloquetResult
         - JSSESolveResult
         - JSMESolveResult

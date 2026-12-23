@@ -62,7 +62,7 @@ The `&` operator ignores this setting, and returns the full matrix of two regula
 (3, 4, 2)
 ```
 
-States are never composite, because a simulated state fills its full matrix after one step. [`dq.tensor()`][dynamiqs.tensor] always returns full kets and bras, and solvers convert a composite initial density matrix to its full matrix.
+Kets and bras are never composite: [`dq.tensor()`][dynamiqs.tensor] always returns them as full vectors. A tensor product of density matrices can be composite, for instance `dq.tensor(rho_a, rho_b, composite=True)`. A simulated state fills its full matrix after one step, so [`dq.mesolve()`][dynamiqs.mesolve], [`dq.jsmesolve()`][dynamiqs.jsmesolve] and [`dq.dsmesolve()`][dynamiqs.dsmesolve] convert a composite initial density matrix to its full matrix.
 
 ## Operations on composite qarrays
 
@@ -120,7 +120,6 @@ Array([[0.923, 0.766, 0.567],
 The following solvers apply composite operators to the state one subsystem at a time, without building the full matrices:
 
 - [`dq.sesolve()`][dynamiqs.sesolve] and [`dq.mesolve()`][dynamiqs.mesolve], with the ODE methods, the Rouchon methods and [`LowRank`][dynamiqs.method.LowRank], and their gradients,
-- [`dq.dssesolve()`][dynamiqs.dssesolve] and [`dq.dsmesolve()`][dynamiqs.dsmesolve],
-- [`dq.mesteadystate()`][dynamiqs.mesteadystate] with [`DiffraxSteadyState`][dynamiqs.method.DiffraxSteadyState].
+- [`dq.dssesolve()`][dynamiqs.dssesolve] and [`dq.dsmesolve()`][dynamiqs.dsmesolve].
 
-The other cases build the full matrices once, and gain nothing: `vectorized=True`, the [`Expm`][dynamiqs.method.Expm] method (so the propagator solvers for constant operators), the jump solvers [`dq.jssesolve()`][dynamiqs.jssesolve] and [`dq.jsmesolve()`][dynamiqs.jsmesolve], and [`LyapunovGMRES`][dynamiqs.method.LyapunovGMRES]. Expectation values also use the full matrix of composite expectation operators, which is faster than applying them term by term.
+The other cases build the full matrices once, and gain nothing: `vectorized=True`, the [`Expm`][dynamiqs.method.Expm] method (so the propagator solvers for constant operators), the jump solvers [`dq.jssesolve()`][dynamiqs.jssesolve] and [`dq.jsmesolve()`][dynamiqs.jsmesolve]. [`dq.steadystate()`][dynamiqs.steadystate] applies composite operators one subsystem at a time, but also builds $H$ and each $L_k^\dag L_k$ as full matrices, for its stopping criterion and for the preconditioner of [`LyapunovGMRES`][dynamiqs.method.LyapunovGMRES]. Expectation values also use the full matrix of composite expectation operators, which is faster than applying them term by term.

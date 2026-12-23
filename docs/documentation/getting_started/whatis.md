@@ -40,7 +40,7 @@ Below are some cool features of **Dynamiqs**.
 - Choose between a variety of methods for each solver, from **modern** explicit and implicit ODE methods (e.g. Tsit5 and PID controllers for adaptive step-sizing) to **quantum-tailored** methods that preserve the physicality of the evolution (the state trace and positivity are preserved).
 - Simulate **time-varying problems** (both Hamiltonian and jump operators) with support for various formats (piecewise constant operator, constant operator modulated by a time-dependent factor, etc.).
 - Define a **custom save function** during the evolution (e.g. to register only the state purity, to track a subsystem by taking the partial trace of the full system, or to compute the population in the last Fock states to regularize your QOC problem).
-- Compute the **steady state** of the Lindblad master equation directly with [`dq.mesteadystate()`][dynamiqs.mesteadystate], with a preconditioned iterative solver for large systems and implicit differentiation of the result.
+- Compute the **steady state** of the Lindblad master equation directly with [`dq.steadystate()`][dynamiqs.steadystate], by time evolution or, for large systems, with a preconditioned iterative solver and implicit differentiation of the result.
 - Simulate **quantum trajectories** of the jump and diffusive stochastic Schrödinger and master equations ([`dq.jssesolve()`][dynamiqs.jssesolve], [`dq.dssesolve()`][dynamiqs.dssesolve], [`dq.jsmesolve()`][dynamiqs.jsmesolve], [`dq.dsmesolve()`][dynamiqs.dsmesolve]) **orders of magnitude faster** by batching the simulation over the trajectories.
 
 ### Gradients
