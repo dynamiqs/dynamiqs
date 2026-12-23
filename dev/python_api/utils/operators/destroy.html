@@ -7448,10 +7448,16 @@
 
 </h1>
           <div class="doc-overloads">
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">destroy</span><span class="p">(</span><span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">layout</span><span class="p">:</span> <span class="n">Layout</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QArray</span>
-</code></pre></div><div class="doc-signature highlight"><pre><span></span><code><span class="nf">destroy</span><span class="p">(</span><span class="o">*</span><span class="n">dims</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">layout</span><span class="p">:</span> <span class="n">Layout</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">QArray</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">destroy</span><span class="p">(</span>
+    <span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">layout</span><span class="p">:</span> <span class="n">Layout</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">composite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QArray</span>
+</code></pre></div><div class="doc-signature highlight"><pre><span></span><code><span class="nf">destroy</span><span class="p">(</span>
+    <span class="o">*</span><span class="n">dims</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">layout</span><span class="p">:</span> <span class="n">Layout</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">composite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">QArray</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
 </code></pre></div>          </div>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">destroy</span><span class="p">(</span><span class="o">*</span><span class="n">dims</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">layout</span><span class="p">:</span> <span class="n">Layout</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QArray</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">QArray</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">destroy</span><span class="p">(</span>
+    <span class="o">*</span><span class="n">dims</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">layout</span><span class="p">:</span> <span class="n">Layout</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">composite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QArray</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">QArray</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -7481,6 +7487,15 @@ $$</p>
         –
         <div class="doc-md-description">
           <p>Matrix layout (<code>dq.dense</code>, <code>dq.dia</code> or <code>None</code>).</p>
+        </div>
+      </li>
+      <li class="doc-section-item field-body">
+          <b><code>composite</code></b>
+        –
+        <div class="doc-md-description">
+          <p>Whether to store each operator as its factors (<code>True</code>, <code>False</code>
+or <code>None</code>). If <code>None</code>, uses the default set by
+<a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_composite&lt;/span&gt;" href="../global_settings/set_composite.html#dynamiqs.utils.global_settings.set_composite"><code>dq.set_composite()</code></a>. Ignored for a single mode.</p>
         </div>
       </li>
   </ul>
@@ -7526,6 +7541,12 @@ with <em>n = prod(dims)</em>.</p>
 <span class="go"> [    ⋅         ⋅         ⋅         ⋅     1.   +0.j     ⋅    ]</span>
 <span class="go"> [    ⋅         ⋅         ⋅         ⋅         ⋅     1.414+0.j]</span>
 <span class="go"> [    ⋅         ⋅         ⋅         ⋅         ⋅         ⋅    ]]</span>
+</code></pre></div>
+    <p>With <code>composite=True</code>, each operator is stored as its factors:</p>
+    <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">destroy</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">composite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span>
+<span class="go">CompositeQArray: shape=(6, 6), dims=(2, 3), dtype=complex64, layout=dia, n_terms=1</span>
+<span class="go">  term[0]: coeff=1.0, op_dims=((2,), (3,))</span>
 </code></pre></div>
 
 

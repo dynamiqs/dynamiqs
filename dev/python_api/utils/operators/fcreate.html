@@ -7447,7 +7447,9 @@
 
 
 </h1>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">fcreate</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">layout</span><span class="p">:</span> <span class="n">Layout</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QArray</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">QArray</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">fcreate</span><span class="p">(</span>
+    <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">layout</span><span class="p">:</span> <span class="n">Layout</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">composite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QArray</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">QArray</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -7479,6 +7481,15 @@ $$</p>
         –
         <div class="doc-md-description">
           <p>Matrix layout (<code>dq.dense</code>, <code>dq.dia</code> or <code>None</code>).</p>
+        </div>
+      </li>
+      <li class="doc-section-item field-body">
+          <b><code>composite</code></b>
+        –
+        <div class="doc-md-description">
+          <p>Whether to store each operator as its factors (<code>True</code>, <code>False</code>
+or <code>None</code>). If <code>None</code>, uses the default set by
+<a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_composite&lt;/span&gt;" href="../global_settings/set_composite.html#dynamiqs.utils.global_settings.set_composite"><code>dq.set_composite()</code></a>. Ignored for a single mode.</p>
         </div>
       </li>
   </ul>
