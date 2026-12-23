@@ -454,8 +454,7 @@ def wigner_gif(
     nframes = int(gif_duration * fps)
     indices = gif_indices(len(states), nframes)
     _, _, wig = compute_wigner(states[indices], xmax, ymax, npixels, hbar=hbar)
-
-    vmax = 1 / (np.pi * hbar) if vmax is None else vmax
+    vmax = 1 / (jnp.pi * hbar) if vmax is None else vmax
 
     plt.close()
     fig, ax = figax(w=w, h=ymax / xmax * w)

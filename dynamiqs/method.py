@@ -286,7 +286,10 @@ class Rouchon2(_DEFixedStep, _DEAdaptiveStep):
         [`dq.gradient.Direct`][dynamiqs.gradient.Direct],
         [`dq.gradient.BackwardCheckpointed`][dynamiqs.gradient.BackwardCheckpointed]
         (default)
-        and [`dq.gradient.Forward`][dynamiqs.gradient.Forward].
+        and [`dq.gradient.Forward`][dynamiqs.gradient.Forward]. With
+        [`dq.gradient.Direct`][dynamiqs.gradient.Direct], first-order derivatives are
+        only available in reverse mode, use
+        [`dq.gradient.Forward`][dynamiqs.gradient.Forward] for forward mode.
     """
 
     SUPPORTED_GRADIENT: ClassVar[_TupleGradient] = _ROUCHON_GRADIENTS
@@ -343,7 +346,10 @@ class Rouchon3(_DEFixedStep, _DEAdaptiveStep):
         [`dq.gradient.Direct`][dynamiqs.gradient.Direct],
         [`dq.gradient.BackwardCheckpointed`][dynamiqs.gradient.BackwardCheckpointed]
         (default)
-        and [`dq.gradient.Forward`][dynamiqs.gradient.Forward].
+        and [`dq.gradient.Forward`][dynamiqs.gradient.Forward]. With
+        [`dq.gradient.Direct`][dynamiqs.gradient.Direct], first-order derivatives are
+        only available in reverse mode, use
+        [`dq.gradient.Forward`][dynamiqs.gradient.Forward] for forward mode.
     """
 
     SUPPORTED_GRADIENT: ClassVar[_TupleGradient] = _ROUCHON_GRADIENTS
@@ -668,11 +674,7 @@ class Event(_DEMethod):
     root_finder: AbstractRootFinder | None = eqx.field(static=True, default=None)
     smart_sampling: bool = eqx.field(static=True, default=False)
 
-    SUPPORTED_GRADIENT: ClassVar[_TupleGradient] = (
-        Direct,
-        BackwardCheckpointed,
-        Forward,
-    )
+    SUPPORTED_GRADIENT: ClassVar[_TupleGradient] = (Direct, BackwardCheckpointed)
 
     # dummy init to have the signature in the documentation
     def __init__(
@@ -740,10 +742,11 @@ class JumpMonteCarlo(_DEMethod):
         See the documentation of the chosen `jsse_method`.
 
     Examples:
-        Average 100 trajectories, each solved with a fixed step size:
+        Average 100 trajectories, with a maximum step size `dtmax` to control the
+        precision of the click times:
 
         >>> keys = jax.random.split(jax.random.key(42), 100)
-        >>> sse_method = dq.method.EulerJump(dt=1e-2)
+        >>> sse_method = dq.method.Event(dtmax=1e-2)
         >>> method = dq.method.JumpMonteCarlo(keys, sse_method)
 
         Then pass it to [`dq.mesolve()`][dynamiqs.mesolve] with `method=method`.

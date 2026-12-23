@@ -65,7 +65,7 @@ Array([ 0.   , -0.078, -0.287, -0.559, -0.8  , -0.909], dtype=float32)
 Array([-0.   , -0.078, -0.287, -0.559, -0.8  , -0.909], dtype=float32)
 ```
 
-Higher-order derivatives such as the Hessian computed by [`jax.hessian()`](https://docs.jax.dev/en/latest/_autosummary/jax.hessian.html) combine forward and reverse mode, and require `gradient=dq.gradient.HigherOrder()`. For the previous example, $\partial^2\braket{\sigma_z}(T)/\partial\Omega^2 = -T^2\cos(\Omega T)$:
+Higher-order derivatives such as the Hessian computed by [`jax.hessian()`](https://docs.jax.dev/en/latest/_autosummary/jax.hessian.html) combine forward and reverse mode: pass `gradient=dq.gradient.HigherOrder()` (or `dq.gradient.Direct()`) to the solver. For the previous example, $\partial^2\braket{\sigma_z}(T)/\partial\Omega^2 = -T^2\cos(\Omega T)$:
 
 ```pycon
 >>> def polarization(omega):
@@ -98,7 +98,7 @@ All solvers take a `gradient` argument that selects the algorithm used to differ
 
 - [`dq.gradient.BackwardCheckpointed`][dynamiqs.gradient.BackwardCheckpointed] backpropagates through the solver internals, and stores the state only at a few checkpoints during the forward pass, recomputing the intermediate steps during the backward pass. This bounds the memory usage, at the cost of some extra computation. The number of checkpoints is set by its `ncheckpoints` argument: allocate as many as your memory allows to speed up the backward pass. It cannot be used for forward-mode differentiation.
 - [`dq.gradient.Forward`][dynamiqs.gradient.Forward] propagates the derivatives alongside the state during the integration. Its cost grows with the number of inputs and does not depend on the number of outputs. It cannot be used for reverse-mode differentiation, so in particular not with [`jax.grad()`](https://docs.jax.dev/en/latest/_autosummary/jax.grad.html).
-- [`dq.gradient.Direct`][dynamiqs.gradient.Direct] differentiates through the solver internals with standard JAX automatic differentiation, in both modes. For adaptive step size methods, reverse-mode differentiation with this option is usually slower and uses more memory than with [`dq.gradient.BackwardCheckpointed`][dynamiqs.gradient.BackwardCheckpointed].
+- [`dq.gradient.Direct`][dynamiqs.gradient.Direct] differentiates through the solver internals with standard JAX automatic differentiation, in both modes (reverse mode only for [`Rouchon2`][dynamiqs.method.Rouchon2], [`Rouchon3`][dynamiqs.method.Rouchon3] and [`Event`][dynamiqs.method.Event]). For adaptive step size methods, reverse-mode differentiation with this option is usually slower and uses more memory than with [`dq.gradient.BackwardCheckpointed`][dynamiqs.gradient.BackwardCheckpointed].
 - [`dq.gradient.HigherOrder`][dynamiqs.gradient.HigherOrder] uses the same algorithm as [`dq.gradient.Direct`][dynamiqs.gradient.Direct], but makes the requirement for higher-order differentiation explicit and is only accepted by the methods on which it is supported.
 
 When `gradient` is not specified, a method-dependent default is used. The following table lists the supported options for each method, with the default marked in bold:
@@ -107,7 +107,8 @@ When `gradient` is not specified, a method-dependent default is used. The follow
 | --- | :---: | :---: | :---: | :---: |
 | [`Tsit5`][dynamiqs.method.Tsit5], [`Dopri5`][dynamiqs.method.Dopri5], [`Dopri8`][dynamiqs.method.Dopri8], [`Euler`][dynamiqs.method.Euler] | :material-check: | **default** | :material-check: | :material-check: |
 | [`Kvaerno3`][dynamiqs.method.Kvaerno3], [`Kvaerno5`][dynamiqs.method.Kvaerno5] | :material-check: | **default** | :material-check: | |
-| [`Rouchon1`][dynamiqs.method.Rouchon1], [`Rouchon2`][dynamiqs.method.Rouchon2], [`Rouchon3`][dynamiqs.method.Rouchon3] | :material-check: | **default** | :material-check: | |
+| [`Rouchon1`][dynamiqs.method.Rouchon1] | :material-check: | **default** | :material-check: | |
+| [`Rouchon2`][dynamiqs.method.Rouchon2], [`Rouchon3`][dynamiqs.method.Rouchon3] | reverse only | **default** | :material-check: | |
 | [`LowRank`][dynamiqs.method.LowRank] | :material-check: | **default** | :material-check: | |
 | [`Expm`][dynamiqs.method.Expm] | **default** | | | |
 

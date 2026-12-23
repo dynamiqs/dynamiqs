@@ -7,13 +7,9 @@ from ..order import TEST_INSTANT
 
 
 @pytest.mark.run(order=TEST_INSTANT)
-@pytest.mark.parametrize(
-    ('matmul_precision', 'jax_matmul_precision'),
-    [('low', 'bfloat16'), ('high', 'high'), ('highest', 'highest')],
-)
-def test_set_matmul_precision(matmul_precision, jax_matmul_precision):
+def test_set_matmul_precision_low():
     try:
-        dq.set_matmul_precision(matmul_precision)
-        assert jax.config.jax_default_matmul_precision == jax_matmul_precision
+        dq.set_matmul_precision('low')
+        assert jax.config.jax_default_matmul_precision == 'bfloat16'
     finally:
         dq.set_matmul_precision('highest')

@@ -305,11 +305,15 @@ function copyToClipboard(button, text) {
             }
             spin = hovering ? HOVER_SPIN : SPIN;
         }
+        endDrag();
+    };
+    const endDrag = () => {
         drag = null;
         svg.classList.remove('dragging');
     };
     svg.addEventListener('pointerup', release);
-    svg.addEventListener('pointercancel', release);
+    // the browser cancels the pointer when a touch turns into a scroll
+    svg.addEventListener('pointercancel', endDrag);
 
     let visible = true, running = false, last = null;
     function frame(now) {

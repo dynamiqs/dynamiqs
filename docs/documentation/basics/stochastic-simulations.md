@@ -16,7 +16,7 @@ dq.plot.mplstyle(dpi=150)  # set custom matplotlib style
 
 Consider a system coupled to its environment through the loss channels $\{L_k\}$. On average, its state follows the Lindblad master equation (see the [Open systems](open-systems.md) tutorial). If the signal leaking through a loss channel is measured by a detector, we gain information on the system, and its state conditioned on the measurement record evolves according to a stochastic differential equation. There are many ways to measure the same loss channel, called **unravelings** of the master equation. Dynamiqs supports the two most common ones:
 
-- **Jump unraveling**: a detector clicks at random times, e.g. a photodetector counting the photons emitted by the system. Each click applies the jump $\rho\to L_k\rho L_k^\dag/\tr{L_k\rho L_k^\dag}$ to the state. The measurement record of channel $k$ is the list of click times, with a click occurring during $\dt$ with probability
+- **Jump unraveling**: a detector clicks at random times, e.g. a photodetector counting the photons emitted by the system. With a perfect detector, each click applies the jump $\rho\to L_k\rho L_k^\dag/\tr{L_k\rho L_k^\dag}$ to the state. In general (see $\eta_k$ and $\theta_k$ below), it applies $\rho\to\mathcal{C}_k(\rho)/\tr{\mathcal{C}_k(\rho)}$ with $\mathcal{C}_k(\rho)=\theta_k\rho+\eta_kL_k\rho L_k^\dag$. The measurement record of channel $k$ is the list of click times, with a click occurring during $\dt$ with probability
     $$
         \mathbb{P}[\dd N_k = 1] = \left(\theta_k + \eta_k\tr{L_k\rho L_k^\dag}\right)\dt.
     $$
@@ -39,7 +39,7 @@ The exact equations solved are given in the API documentation of each solver.
 
 ## Simulating trajectories
 
-The stochastic solvers take the same arguments as [`dq.mesolve()`][dynamiqs.mesolve], with a few differences:
+The stochastic solvers take arguments similar to those of [`dq.mesolve()`][dynamiqs.mesolve], with a few differences:
 
 - `keys`: a list of [PRNG keys](https://docs.jax.dev/en/latest/random-numbers.html), one per trajectory, used to sample the noise. The number of keys sets the number of trajectories, and the same keys always give the same trajectories.
 - `method`: there is no default method, you must choose one among the methods supported by each solver:
@@ -53,9 +53,10 @@ The stochastic solvers take the same arguments as [`dq.mesolve()`][dynamiqs.meso
 
     [`EulerJump`][dynamiqs.method.EulerJump], [`EulerMaruyama`][dynamiqs.method.EulerMaruyama] and [`Rouchon1`][dynamiqs.method.Rouchon1] are fixed step size methods. [`Rouchon1`][dynamiqs.method.Rouchon1] writes each step as a Kraus map, which keeps the density matrix positive. [`Event`][dynamiqs.method.Event] samples the click times exactly, by integrating the evolution between clicks with an adaptive step size ODE method and stopping at the next click. With an adaptive method, you must control the precision of the click times by setting either a maximum step size `dtmax` or a `root_finder` that refines each click time.
 - `thetas` and `etas` (SME solvers only): the dark count rate (jump SME only) and the efficiency of each loss channel, with one value per jump operator.
+- `progress_meter`, `vectorized` and `assume_hermitian` are not available, and only [`dq.jssesolve()`][dynamiqs.jssesolve] takes `t0`.
 
-!!! Warning "Save times"
-    The fixed step size methods only support linearly spaced `tsave` with values that are exact multiples of the step size `dt`. Moreover, to JIT-compile a function that calls a stochastic solver with these methods, `tsave` must be passed as a tuple.
+!!! Note "Save times"
+    With the fixed step size methods, the values in `tsave` must be exact multiples of the step size `dt`.
 
 ### Jump trajectories
 
