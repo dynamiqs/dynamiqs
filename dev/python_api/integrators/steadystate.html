@@ -727,6 +727,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -832,6 +836,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../documentation/basics/composite-qarrays.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Composite qarrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../documentation/basics/time-dependent-operators.html" class="md-nav__link">
         
   
@@ -894,6 +925,33 @@
     
   
   Open systems
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../documentation/basics/steady-states.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Steady states
 
     
   </span>
@@ -3138,6 +3196,8 @@
       
         
       
+        
+      
     
     
     
@@ -3305,6 +3365,33 @@
     
   
   MEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../result/SteadyStateResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SteadyStateResult
 
     
   </span>
@@ -8242,7 +8329,9 @@ $$
     \right),
 $$
 where <span class="arithmatex">\(H\)</span> is the system's Hamiltonian and <span class="arithmatex">\(\{L_k\}\)</span> is a collection of jump
-operators, both time-independent.</p>
+operators, both time-independent. See the
+<a href="../../documentation/basics/steady-states.html">Steady states</a> tutorial to choose a
+method and check its convergence.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -8298,35 +8387,10 @@ details.</p>
   <ul>
       <li class="doc-section-item field-body">
         <div class="doc-md-description">
-          <p><code>dq.SteadyStateResult</code> object holding the result of the steady state
-computation. Use <code>result.state</code> to access the steady state,
-<code>result.expects</code> to access its expectation values, and
+          <p><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.SteadyStateResult&lt;/span&gt;" href="../result/SteadyStateResult.html#dynamiqs.result.SteadyStateResult"><code>dq.SteadyStateResult</code></a> object holding the
+steady state. Use <code>result.state</code> to access the steady state,
+<code>result.expects</code> to access its expectation values and
 <code>result.infos.converged</code> to check that the method converged.</p>
-<details>
-<summary>Detailed result API</summary>
-<div class="highlight"><pre><span></span><code><span class="n">dq</span><span class="o">.</span><span class="n">SteadyStateResult</span>
-</code></pre></div>
-<p><strong>Attributes:</strong></p>
-<ul>
-<li><strong><code>state</code></strong> <em>(qarray of shape (..., n, n))</em> - Steady state, or last
-    state reached if the method did not converge.</li>
-<li><strong><code>expects</code></strong> <em>(array of shape (..., len(exp_ops)) or None)</em> -
-    Expectation values in the steady state, if specified by
-    <code>exp_ops</code>.</li>
-<li><strong><code>extra</code></strong> <em>(PyTree or None)</em> - Extra data saved with
-    <code>save_extra()</code> if specified.</li>
-<li><strong><code>infos</code></strong> <em>(PyTree)</em> - Information on the resolution, which
-    depends on the method. <code>infos.converged</code> <em>(bool array of shape
-    (...))</em> is <code>True</code> if the convergence criterion of the method was
-    met. With <code>TimeEvolution</code>, <code>infos.time</code> <em>(array of shape (...))</em>
-    is the time at which the method stopped, and <code>infos.steps</code> holds
-    the number of steps. With <code>LyapunovGMRES</code>, <code>infos.niter</code> <em>(array
-    of shape (...))</em> is the number of GMRES cycles.</li>
-<li><strong><code>method</code></strong> <em>(Method)</em> - Method used.</li>
-<li><strong><code>gradient</code></strong> <em>(Gradient)</em> - Gradient used.</li>
-<li><strong><code>options</code></strong> <em>(Options)</em> - Options used.</li>
-</ul>
-</details>
         </div>
       </li>
   </ul>

@@ -18,7 +18,7 @@
         <link rel="prev" href="./closed-systems.html">
       
       
-        <link rel="next" href="./stochastic-simulations.html">
+        <link rel="next" href="./steady-states.html">
       
       
         
@@ -737,6 +737,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -826,6 +830,33 @@
     
   
   Quantum arrays and layouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./composite-qarrays.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Composite qarrays
 
     
   </span>
@@ -1044,6 +1075,33 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./steady-states.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Steady states
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -3196,6 +3254,8 @@
       
         
       
+        
+      
     
     
     
@@ -3363,6 +3423,33 @@
     
   
   MEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SteadyStateResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SteadyStateResult
 
     
   </span>
@@ -8446,6 +8533,7 @@ where the jump <span class="arithmatex">\(k\)</span> occurs with probability <sp
 <span class="go">Array(0.347, dtype=float32)</span>
 </code></pre></div>
 <p>The diffusive unraveling is available in the same way with <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.DiffusiveMonteCarlo&lt;/span&gt;" href="../../python_api/method/DiffusiveMonteCarlo.html#dynamiqs.method.DiffusiveMonteCarlo"><code>dq.method.DiffusiveMonteCarlo</code></a>. To access the individual trajectories and the measurement records, for instance to model a continuously measured system, use the stochastic solvers <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jssesolve&lt;/span&gt;" href="../../python_api/integrators/jssesolve.html#dynamiqs.integrators.jssesolve"><code>dq.jssesolve()</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.dssesolve&lt;/span&gt;" href="../../python_api/integrators/dssesolve.html#dynamiqs.integrators.dssesolve"><code>dq.dssesolve()</code></a>, or <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jsmesolve&lt;/span&gt;" href="../../python_api/integrators/jsmesolve.html#dynamiqs.integrators.jsmesolve"><code>dq.jsmesolve()</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.dsmesolve&lt;/span&gt;" href="../../python_api/integrators/dsmesolve.html#dynamiqs.integrators.dsmesolve"><code>dq.dsmesolve()</code></a> for detectors with finite efficiency. See the <a href="stochastic-simulations.html">Stochastic simulations</a> tutorial, and the <a href="../advanced_examples/continuous-jump-measurement.html">continuous jump measurement</a> and <a href="../advanced_examples/continuous-diffusive-measurement.html">continuous diffusive measurement</a> examples.</p>
+<p>To compute the state reached at long times directly, without choosing a final time, use <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.steadystate&lt;/span&gt;" href="../../python_api/integrators/steadystate.html#dynamiqs.integrators.steadystate"><code>dq.steadystate()</code></a>, see the <a href="steady-states.html">Steady states</a> tutorial.</p>
 
 
 

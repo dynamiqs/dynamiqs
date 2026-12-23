@@ -737,6 +737,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -845,6 +849,33 @@
   
   
     <li class="md-nav__item">
+      <a href="./composite-qarrays.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Composite qarrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="./time-dependent-operators.html" class="md-nav__link">
         
   
@@ -907,6 +938,33 @@
     
   
   Open systems
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./steady-states.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Steady states
 
     
   </span>
@@ -3179,6 +3237,8 @@
       
         
       
+        
+      
     
     
     
@@ -3346,6 +3406,33 @@
     
   
   MEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SteadyStateResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SteadyStateResult
 
     
   </span>
@@ -8449,7 +8536,7 @@ $$</p>
 </tr>
 </tbody>
 </table>
-<p><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.steadystate&lt;/span&gt;" href="../../python_api/integrators/steadystate.html#dynamiqs.integrators.steadystate"><code>dq.steadystate()</code></a> is an exception. Its default method, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.TimeEvolution&lt;/span&gt;" href="../../python_api/method/TimeEvolution.html#dynamiqs.method.TimeEvolution"><code>TimeEvolution</code></a>, only supports <code>dq.gradient.Forward</code>, and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.LyapunovGMRES&lt;/span&gt;" href="../../python_api/method/LyapunovGMRES.html#dynamiqs.method.LyapunovGMRES"><code>LyapunovGMRES</code></a> uses a fifth option, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.gradient.Implicit&lt;/span&gt;" href="../../python_api/gradient/Implicit.html#dynamiqs.gradient.Implicit"><code>dq.gradient.Implicit</code></a>, which differentiates the equation satisfied by the steady state instead of the iterations that reached it.</p>
+<p><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.steadystate&lt;/span&gt;" href="../../python_api/integrators/steadystate.html#dynamiqs.integrators.steadystate"><code>dq.steadystate()</code></a> is an exception. Its default method, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.TimeEvolution&lt;/span&gt;" href="../../python_api/method/TimeEvolution.html#dynamiqs.method.TimeEvolution"><code>TimeEvolution</code></a>, only supports <code>dq.gradient.Forward</code>, and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.LyapunovGMRES&lt;/span&gt;" href="../../python_api/method/LyapunovGMRES.html#dynamiqs.method.LyapunovGMRES"><code>LyapunovGMRES</code></a> uses a fifth option, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.gradient.Implicit&lt;/span&gt;" href="../../python_api/gradient/Implicit.html#dynamiqs.gradient.Implicit"><code>dq.gradient.Implicit</code></a>, which differentiates the equation satisfied by the steady state instead of the iterations that reached it, see the <a href="steady-states.html#computing-gradients">Steady states</a> tutorial.</p>
 <p>Passing an unsupported option raises an error that lists the supported ones. The Monte Carlo methods <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.JumpMonteCarlo&lt;/span&gt;" href="../../python_api/method/JumpMonteCarlo.html#dynamiqs.method.JumpMonteCarlo"><code>JumpMonteCarlo</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.DiffusiveMonteCarlo&lt;/span&gt;" href="../../python_api/method/DiffusiveMonteCarlo.html#dynamiqs.method.DiffusiveMonteCarlo"><code>DiffusiveMonteCarlo</code></a> support the options of the method they use to sample trajectories. For the methods of the stochastic solvers, refer to the "Supported gradients" section of each method's documentation.</p>
 <h2 id="differentiating-with-respect-to-a-pulse">Differentiating with respect to a pulse</h2>
 <p>Time-dependent operators are differentiable with respect to their parameters too, see the <a href="time-dependent-operators.html">Time-dependent operators</a> tutorial to define them. A common case is a control pulse discretized as a piecewise constant function with <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.pwc&lt;/span&gt;" href="../../python_api/time_qarray/pwc.html#dynamiqs.time_qarray.pwc"><code>dq.pwc()</code></a>, whose amplitudes are differentiated with respect to.</p>

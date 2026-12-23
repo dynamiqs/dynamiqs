@@ -737,6 +737,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -845,6 +849,33 @@
   
   
     <li class="md-nav__item">
+      <a href="./composite-qarrays.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Composite qarrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="./time-dependent-operators.html" class="md-nav__link">
         
   
@@ -907,6 +938,33 @@
     
   
   Open systems
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./steady-states.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Steady states
 
     
   </span>
@@ -3202,6 +3260,8 @@
       
         
       
+        
+      
     
     
     
@@ -3369,6 +3429,33 @@
     
   
   MEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SteadyStateResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SteadyStateResult
 
     
   </span>
@@ -8416,7 +8503,7 @@
 
 <p>This setting only affects single-precision matrices on GPUs and TPUs: it has no effect on CPUs, or in double precision. Adaptive methods compensate for the lost accuracy by taking more steps, so the gain is not guaranteed: see the <a href="performance.html#trade-accuracy-for-speed">Performance</a> tutorial before relying on it.</p>
 <h2 id="global-settings">Global settings</h2>
-<p>Dynamiqs has five global settings, which all apply to the rest of the program:</p>
+<p>Dynamiqs has six global settings, which all apply to the rest of the program:</p>
 <table>
 <thead>
 <tr>
@@ -8447,13 +8534,18 @@
 <td>Default layout of operators, see <a href="qarrays-and-layouts.html#dense-and-sparse-diagonal-layouts">Quantum arrays and layouts</a>.</td>
 </tr>
 <tr>
+<td><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_composite&lt;/span&gt;" href="../../python_api/utils/global_settings/set_composite.html#dynamiqs.utils.global_settings.set_composite"><code>dq.set_composite()</code></a></td>
+<td><code>False</code></td>
+<td>Whether operators of several subsystems are stored as their factors, see <a href="composite-qarrays.html">Composite qarrays</a>.</td>
+</tr>
+<tr>
 <td><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_progress_meter&lt;/span&gt;" href="../../python_api/utils/global_settings/set_progress_meter.html#dynamiqs.utils.global_settings.set_progress_meter"><code>dq.set_progress_meter()</code></a></td>
 <td><code>True</code></td>
 <td>Progress meter displayed by solvers.</td>
 </tr>
 </tbody>
 </table>
-<p>The last two do not depend on the hardware. <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_layout&lt;/span&gt;" href="../../python_api/utils/global_settings/set_layout.html#dynamiqs.utils.global_settings.set_layout"><code>dq.set_layout()</code></a> chooses whether operators such as <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.destroy&lt;/span&gt;" href="../../python_api/utils/operators/destroy.html#dynamiqs.utils.operators.destroy"><code>dq.destroy()</code></a> are stored in the sparse diagonal layout or as dense arrays. <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_progress_meter&lt;/span&gt;" href="../../python_api/utils/global_settings/set_progress_meter.html#dynamiqs.utils.global_settings.set_progress_meter"><code>dq.set_progress_meter()</code></a> takes <code>True</code> for a <a href="https://github.com/tqdm/tqdm">tqdm</a> progress bar, <code>False</code> to disable it, or a progress meter such as <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.TextProgressMeter&lt;/span&gt;" href="../../python_api/progress_meter/TextProgressMeter.html#dynamiqs.progress_meter.TextProgressMeter"><code>dq.TextProgressMeter()</code></a>, which prints plain text instead:</p>
+<p>The last three do not depend on the hardware. <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_layout&lt;/span&gt;" href="../../python_api/utils/global_settings/set_layout.html#dynamiqs.utils.global_settings.set_layout"><code>dq.set_layout()</code></a> chooses whether operators such as <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.destroy&lt;/span&gt;" href="../../python_api/utils/operators/destroy.html#dynamiqs.utils.operators.destroy"><code>dq.destroy()</code></a> are stored in the sparse diagonal layout or as dense arrays, and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_composite&lt;/span&gt;" href="../../python_api/utils/global_settings/set_composite.html#dynamiqs.utils.global_settings.set_composite"><code>dq.set_composite()</code></a> whether <code>dq.destroy(*dims)</code> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.tensor&lt;/span&gt;" href="../../python_api/utils/general/tensor.html#dynamiqs.utils.general.tensor"><code>dq.tensor()</code></a> store the operators of several subsystems as their factors. <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_progress_meter&lt;/span&gt;" href="../../python_api/utils/global_settings/set_progress_meter.html#dynamiqs.utils.global_settings.set_progress_meter"><code>dq.set_progress_meter()</code></a> takes <code>True</code> for a <a href="https://github.com/tqdm/tqdm">tqdm</a> progress bar, <code>False</code> to disable it, or a progress meter such as <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.TextProgressMeter&lt;/span&gt;" href="../../python_api/progress_meter/TextProgressMeter.html#dynamiqs.progress_meter.TextProgressMeter"><code>dq.TextProgressMeter()</code></a>, which prints plain text instead:</p>
 <div class="highlight"><pre><span></span><code><span class="n">dq</span><span class="o">.</span><span class="n">set_progress_meter</span><span class="p">(</span><span class="n">dq</span><span class="o">.</span><span class="n">TextProgressMeter</span><span class="p">())</span>
 </code></pre></div>
 <!-- restore the default progress meter

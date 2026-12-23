@@ -28,6 +28,9 @@
         <loc>https://www.dynamiqs.org/stable/documentation/basics/closed-systems.html</loc>
       </url>
       <url>
+        <loc>https://www.dynamiqs.org/stable/documentation/basics/composite-qarrays.html</loc>
+      </url>
+      <url>
         <loc>https://www.dynamiqs.org/stable/documentation/basics/computing-gradients.html</loc>
       </url>
       <url>
@@ -44,6 +47,9 @@
       </url>
       <url>
         <loc>https://www.dynamiqs.org/stable/documentation/basics/qarrays-and-layouts.html</loc>
+      </url>
+      <url>
+        <loc>https://www.dynamiqs.org/stable/documentation/basics/steady-states.html</loc>
       </url>
       <url>
         <loc>https://www.dynamiqs.org/stable/documentation/basics/stochastic-simulations.html</loc>

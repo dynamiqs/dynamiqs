@@ -737,6 +737,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -845,6 +849,33 @@
   
   
     <li class="md-nav__item">
+      <a href="./composite-qarrays.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Composite qarrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="./time-dependent-operators.html" class="md-nav__link">
         
   
@@ -907,6 +938,33 @@
     
   
   Open systems
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./steady-states.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Steady states
 
     
   </span>
@@ -1142,10 +1200,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compute-steady-states-with-lyapunovgmres" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compute steady states with <code>LyapunovGMRES</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#store-operators-in-the-dia-layout" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Store operators in the <code>dia</code> layout
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#store-the-operators-of-several-subsystems-as-composite-qarrays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Store the operators of several subsystems as composite qarrays
       </span>
     </span>
   </a>
@@ -3240,6 +3320,8 @@
       
         
       
+        
+      
     
     
     
@@ -3407,6 +3489,33 @@
     
   
   MEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SteadyStateResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SteadyStateResult
 
     
   </span>
@@ -8280,10 +8389,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compute-steady-states-with-lyapunovgmres" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compute steady states with <code>LyapunovGMRES</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#store-operators-in-the-dia-layout" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Store operators in the <code>dia</code> layout
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#store-the-operators-of-several-subsystems-as-composite-qarrays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Store the operators of several subsystems as composite qarrays
       </span>
     </span>
   </a>
@@ -8437,6 +8568,14 @@
 <li><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.JumpMonteCarlo&lt;/span&gt;" href="../../python_api/method/JumpMonteCarlo.html#dynamiqs.method.JumpMonteCarlo"><code>JumpMonteCarlo</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.DiffusiveMonteCarlo&lt;/span&gt;" href="../../python_api/method/DiffusiveMonteCarlo.html#dynamiqs.method.DiffusiveMonteCarlo"><code>DiffusiveMonteCarlo</code></a> solve the master equation by averaging stochastic trajectories of state vectors, which can be cheaper than evolving the density matrix in large dimensions. For individual trajectories, the jump <abbr title="stochastic Schrödinger equation">SSE</abbr> solver <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jssesolve&lt;/span&gt;" href="../../python_api/integrators/jssesolve.html#dynamiqs.integrators.jssesolve"><code>dq.jssesolve()</code></a> uses <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Event&lt;/span&gt;" href="../../python_api/method/Event.html#dynamiqs.method.Event"><code>Event</code></a> or <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.EulerJump&lt;/span&gt;" href="../../python_api/method/EulerJump.html#dynamiqs.method.EulerJump"><code>EulerJump</code></a>, see the <a href="stochastic-simulations.html">Stochastic simulations</a> tutorial.</li>
 </ul>
 <p>Each solver lists the methods it supports in its API documentation. For adaptive methods, loosening the tolerances <code>rtol</code> and <code>atol</code> reduces the number of steps, at the cost of accuracy.</p>
+<h2 id="compute-steady-states-with-lyapunovgmres">Compute steady states with <code>LyapunovGMRES</code></h2>
+<p>For large systems with a unique steady state, compute steady states with <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.LyapunovGMRES&lt;/span&gt;" href="../../python_api/method/LyapunovGMRES.html#dynamiqs.method.LyapunovGMRES"><code>LyapunovGMRES</code></a> rather than the default <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.TimeEvolution&lt;/span&gt;" href="../../python_api/method/TimeEvolution.html#dynamiqs.method.TimeEvolution"><code>TimeEvolution</code></a>, especially when the Liouvillian gap is small. Time evolution takes a number of steps that grows as the inverse of the gap, whereas <code>LyapunovGMRES</code> solves <span class="arithmatex">\(\mathcal{L}(\rho)=0\)</span> directly with an iterative solver, whose memory grows as <span class="arithmatex">\(O(n^2)\)</span>. It also supports reverse-mode gradients, at a cost that does not depend on the number of parameters:</p>
+<div class="highlight"><pre><span></span><code><span class="n">a</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">destroy</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+<span class="n">H</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">dag</span><span class="p">()</span> <span class="o">@</span> <span class="n">a</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">a</span> <span class="o">+</span> <span class="n">a</span><span class="o">.</span><span class="n">dag</span><span class="p">())</span>
+<span class="n">method</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">method</span><span class="o">.</span><span class="n">LyapunovGMRES</span><span class="p">()</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">steadystate</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="p">[</span><span class="n">a</span><span class="p">],</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
+</code></pre></div>
+<p><code>LyapunovGMRES</code> requires a unique steady state (see the <a href="steady-states.html#choosing-a-method">Steady states</a> tutorial). Otherwise, or if it does not converge, use <code>TimeEvolution</code>: with its default explicit method <code>Tsit5</code>, the memory of the steady state and of its forward-mode gradient also grows as <span class="arithmatex">\(O(n^2)\)</span>. An implicit ODE method, such as <code>TimeEvolution(ode_method=dq.method.Kvaerno5())</code>, solves <span class="arithmatex">\(n^2\times n^2\)</span> linear systems with a dense solver, which takes <span class="arithmatex">\(O(n^4)\)</span> memory. Below a gap of about <span class="arithmatex">\(10^{-5}\)</span>, both methods can be inaccurate in single precision: use double precision (see <a href="devices-and-precision.html">Devices and precision</a>).</p>
 <h2 id="store-operators-in-the-dia-layout">Store operators in the <code>dia</code> layout</h2>
 <p>Many operators of interest in quantum physics are banded: <span class="arithmatex">\(a\)</span>, <span class="arithmatex">\(a^\dagger\)</span>, <span class="arithmatex">\(a^\dagger a\)</span>, the Pauli matrices, and any tensor product thereof only have a few non-zero diagonals. Dynamiqs stores such operators in a sparse diagonal layout (<code>dia</code>), which is the default, and only falls back to a dense layout when needed. See <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_layout&lt;/span&gt;" href="../../python_api/utils/global_settings/set_layout.html#dynamiqs.utils.global_settings.set_layout"><code>dq.set_layout()</code></a> to change the default layout.</p>
 <p>Two common patterns silently convert operators to dense:</p>
@@ -8456,6 +8595,13 @@
 <span class="go"> [  ⋅      ⋅      ⋅      ⋅      ⋅      ⋅    6.+0.j   ⋅   ]</span>
 <span class="go"> [  ⋅      ⋅      ⋅      ⋅      ⋅      ⋅      ⋅    7.+0.j]]</span>
 </code></pre></div>
+<h2 id="store-the-operators-of-several-subsystems-as-composite-qarrays">Store the operators of several subsystems as composite qarrays</h2>
+<p>A <a href="composite-qarrays.html">composite qarray</a> stores an operator as tensor products of small factors, one per subsystem. Whether it beats the full matrix depends on the factors and on the size: on CPU or at moderate sizes, it can be slower. In our benchmarks of <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.mesolve&lt;/span&gt;" href="../../python_api/integrators/mesolve.html#dynamiqs.integrators.mesolve"><code>dq.mesolve()</code></a> on an NVIDIA A100 GPU:</p>
+<ul>
+<li><strong>Dense factors</strong>: with dense local Hamiltonians, couplings and jump operators on two subsystems, composite qarrays were 2.8 times faster than the full dense matrix at dimension 1024, and 10 times faster at dimension 4096. They compiled as fast or faster.</li>
+<li><strong>Sparse factors</strong>: the full matrix in the <code>dia</code> layout was about 3 times faster than composite qarrays on coupled cavities, and 3 to 4 times faster on qubit chains, where it also compiled 6 to 10 times faster. On coupled cavities, composite qarrays were still 6.5 to 7.4 times faster than the full dense matrix.</li>
+</ul>
+<p>Qubit chains are slow in composite form because identity factors are stored and applied like any other: each term of a chain of <span class="arithmatex">\(N\)</span> qubits carries about <span class="arithmatex">\(N\)</span> of them. Peak memory was the same within 25% in all cases, since the state and the ODE stages dominate it. Some solvers and methods build the full matrix anyway (see the <a href="composite-qarrays.html#simulating-with-composite-qarrays">Composite qarrays</a> tutorial).</p>
 <h2 id="declare-the-discontinuities-of-time-dependent-operators">Declare the discontinuities of time-dependent operators</h2>
 <p>Adaptive step-size methods assume that the vector field is smooth. Whenever a Hamiltonian or a jump operator jumps discontinuously, the solver has to shrink the step size until the jump falls outside of it, rejecting many steps in the process.</p>
 <p>To avoid this, Dynamiqs collects the discontinuity times of all time-dependent operators of a simulation, and instructs the solver to stop just before each of them and to restart just after. This is automatic for <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.pwc&lt;/span&gt;" href="../../python_api/time_qarray/pwc.html#dynamiqs.time_qarray.pwc"><code>dq.pwc()</code></a> and for the <code>tstart</code>/<code>tend</code> bounds set by <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.TimeQArray&lt;/span&gt;" href="../../python_api/time_qarray/TimeQArray.html#dynamiqs.time_qarray.TimeQArray"><code>TimeQArray.clip()</code></a>, but a function passed to <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.modulated&lt;/span&gt;" href="../../python_api/time_qarray/modulated.html#dynamiqs.time_qarray.modulated"><code>dq.modulated()</code></a> or <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.timecallable&lt;/span&gt;" href="../../python_api/time_qarray/timecallable.html#dynamiqs.time_qarray.timecallable"><code>dq.timecallable()</code></a> is opaque, so its discontinuities must be declared explicitly:</p>

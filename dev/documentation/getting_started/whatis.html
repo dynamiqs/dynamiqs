@@ -906,6 +906,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1014,6 +1018,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../basics/composite-qarrays.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Composite qarrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../basics/time-dependent-operators.html" class="md-nav__link">
         
   
@@ -1076,6 +1107,33 @@
     
   
   Open systems
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../basics/steady-states.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Steady states
 
     
   </span>
@@ -3235,6 +3293,8 @@
       
         
       
+        
+      
     
     
     
@@ -3402,6 +3462,33 @@
     
   
   MEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SteadyStateResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SteadyStateResult
 
     
   </span>
@@ -8396,7 +8483,7 @@
 
 <h1 id="what-is-dynamiqs">What is Dynamiqs?</h1>
 <h2 id="in-a-nutshell">In a nutshell</h2>
-<p><strong>Dynamiqs</strong> is a Python library for <strong>GPU-accelerated</strong> and <strong>differentiable</strong> quantum simulations. Solvers are available for the Schrödinger and Lindblad master equations, their propagators, Floquet modes and quasienergies, and quantum trajectories of the jump and diffusive stochastic Schrödinger and master equations. The library is built with <a href="https://docs.jax.dev/">JAX</a> and the main solvers are based on <a href="https://github.com/patrick-kidger/diffrax">Diffrax</a>.</p>
+<p><strong>Dynamiqs</strong> is a Python library for <strong>GPU-accelerated</strong> and <strong>differentiable</strong> quantum simulations. Solvers are available for the Schrödinger and Lindblad master equations, their propagators and steady states, Floquet modes and quasienergies, and quantum trajectories of the jump and diffusive stochastic Schrödinger and master equations. The library is built with <a href="https://docs.jax.dev/">JAX</a> and the main solvers are based on <a href="https://github.com/patrick-kidger/diffrax">Diffrax</a>.</p>
 <p>See the <a href="../../python_api/index.html">Python API</a> for a list of available functions and classes.</p>
 <p>The main features of <strong>Dynamiqs</strong> are:</p>
 <ul>
@@ -8421,6 +8508,7 @@
 <li>Choose between a variety of methods for each solver, from <strong>modern</strong> explicit and implicit ODE methods (e.g. Tsit5 and PID controllers for adaptive step-sizing) to <strong>quantum-tailored</strong> methods that preserve the physicality of the evolution (the state trace and positivity are preserved).</li>
 <li>Simulate <strong>time-varying problems</strong> (both Hamiltonian and jump operators) with support for various formats (piecewise constant operator, constant operator modulated by a time-dependent factor, etc.).</li>
 <li>Define a <strong>custom save function</strong> during the evolution (e.g. to register only the state purity, to track a subsystem by taking the partial trace of the full system, or to compute the population in the last Fock states to regularize your QOC problem).</li>
+<li>Compute the <strong>steady state</strong> of the Lindblad master equation directly with <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.steadystate&lt;/span&gt;" href="../../python_api/integrators/steadystate.html#dynamiqs.integrators.steadystate"><code>dq.steadystate()</code></a>, by time evolution or, for large systems, with a preconditioned iterative solver and implicit differentiation of the result.</li>
 <li>Simulate <strong>quantum trajectories</strong> of the jump and diffusive stochastic Schrödinger and master equations (<a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jssesolve&lt;/span&gt;" href="../../python_api/integrators/jssesolve.html#dynamiqs.integrators.jssesolve"><code>dq.jssesolve()</code></a>, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.dssesolve&lt;/span&gt;" href="../../python_api/integrators/dssesolve.html#dynamiqs.integrators.dssesolve"><code>dq.dssesolve()</code></a>, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.jsmesolve&lt;/span&gt;" href="../../python_api/integrators/jsmesolve.html#dynamiqs.integrators.jsmesolve"><code>dq.jsmesolve()</code></a>, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.dsmesolve&lt;/span&gt;" href="../../python_api/integrators/dsmesolve.html#dynamiqs.integrators.dsmesolve"><code>dq.dsmesolve()</code></a>) <strong>orders of magnitude faster</strong> by batching the simulation over the trajectories.</li>
 </ul>
 <h3 id="gradients">Gradients</h3>
@@ -8434,6 +8522,7 @@
 <ul>
 <li>Balance <strong>accuracy and speed</strong> by choosing between single precision (<code>float32</code> and <code>complex64</code>) or double precision (<code>float64</code> and <code>complex128</code>).</li>
 <li>Discover a custom <strong>sparse data format</strong> designed for matrices with only a few dense diagonals, offering substantial speedups for large systems.</li>
+<li>Store the operators of systems made of several subsystems as their <strong>tensor product factors</strong>, without building the full matrix.</li>
 <li>Plot beautiful figures by using our <strong>handcrafted plotting function</strong>.</li>
 <li>Apply any functions to <strong>batched arrays</strong> (e.g. <code>dq.wigner(states)</code> to compute the Wigner functions of many states at once).</li>
 <li>Use <strong>QuTiP objects as arguments</strong> to any functions (e.g. if you have existing code to define your Hamiltonian in QuTiP, or if you want to use our nice plotting functions on a list of QuTiP states).</li>

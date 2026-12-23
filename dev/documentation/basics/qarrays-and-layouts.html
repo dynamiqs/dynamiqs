@@ -18,7 +18,7 @@
         <link rel="prev" href="./workflow.html">
       
       
-        <link rel="next" href="./time-dependent-operators.html">
+        <link rel="next" href="./composite-qarrays.html">
       
       
         
@@ -737,6 +737,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1036,6 +1040,33 @@
   
   
     <li class="md-nav__item">
+      <a href="./composite-qarrays.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Composite qarrays
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="./time-dependent-operators.html" class="md-nav__link">
         
   
@@ -1098,6 +1129,33 @@
     
   
   Open systems
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./steady-states.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Steady states
 
     
   </span>
@@ -3257,6 +3315,8 @@
       
         
       
+        
+      
     
     
     
@@ -3424,6 +3484,33 @@
     
   
   MEPropagatorResult
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../python_api/result/SteadyStateResult.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SteadyStateResult
 
     
   </span>
@@ -8497,6 +8584,7 @@
 <span class="gp">&gt;&gt;&gt; </span><span class="n">a</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">a</span><span class="o">.</span><span class="n">dims</span>
 <span class="go">((6, 6), (3, 2))</span>
 </code></pre></div>
+<p>These operators store the full <span class="arithmatex">\(6\times6\)</span> matrix. They can instead be stored as their factors on each subsystem, see the <a href="composite-qarrays.html">Composite qarrays</a> tutorial.</p>
 <p>Thanks to <code>dims</code>, you do not need to repeat the system structure when taking a partial trace with <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.ptrace&lt;/span&gt;" href="../../python_api/utils/general/ptrace.html#dynamiqs.utils.general.ptrace"><code>dq.ptrace()</code></a> or the <code>.ptrace()</code> method. Here, we keep subsystem <code>1</code> (the qubit) and trace out the oscillator:</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">psi</span><span class="o">.</span><span class="n">ptrace</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 <span class="go">QArray: shape=(2, 2), dims=(2,), dtype=complex64, layout=dense</span>
