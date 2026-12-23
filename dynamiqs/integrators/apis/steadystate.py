@@ -78,8 +78,8 @@ def steadystate(
 
     Args:
         H (qarray-like or constant timeqarray of shape (...H, n, n)): Hamiltonian.
-        jump_ops (list of qarray-like or constant timeqarray, each of shape
-            (...Lk, n, n)): List of jump operators, must not be empty.
+        jump_ops (list of qarray-like or constant timeqarray, each (...Lk, n, n)):
+            List of jump operators, must not be empty.
         exp_ops (list of qarray-like, each of shape (n, n), optional): List of
             operators for which the expectation value is computed.
         method: Method for the computation. Defaults to
@@ -340,8 +340,10 @@ def _init_method(method: Method, H: TimeQArray) -> Method:
         return eqx.tree_at(lambda m: m.rho0, method, rho0, is_leaf=lambda x: x is None)
 
     check_shape(method.rho0, 'method.rho0', '(n, 1)', '(n, n)')
-    check_qarray_is_dense(method.rho0, 'method.rho0')
-    return method
+    # the state fills its full matrix after one step, so it is never kept composite
+    rho0 = method.rho0._materialize()
+    check_qarray_is_dense(rho0, 'method.rho0')
+    return eqx.tree_at(lambda m: m.rho0, method, rho0)
 
 
 def _check_steadystate_args(
