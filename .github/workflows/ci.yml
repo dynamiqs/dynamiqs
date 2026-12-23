@@ -14,6 +14,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+env:
+  # pytest-xdist workers share the programs that they compile, however small
+  JAX_COMPILATION_CACHE_DIR: jax_cache
+  JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECS: 0
+  JAX_PERSISTENT_CACHE_MIN_ENTRY_SIZE_BYTES: -1
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -44,20 +50,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # highest runs on the latest Python, as recent JAX releases drop older ones.
         # lowest-direct installs the lowest versions that pyproject.toml allows for the
-        # direct dependencies, to check that they install and work
-        resolution: [highest, lowest-direct]
-        group: [1, 2, 3, 4, 5]
+        # direct dependencies, to check that they install and work: a pull request only
+        # runs its first shard (added by `include`), main runs them all.
+        resolution: ${{ fromJSON(github.event_name == 'pull_request' && '["highest"]' || '["highest", "lowest-direct"]') }}
+        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        include:
+          - resolution: lowest-direct
+            group: 1
     env:
       # for every uv command, as `uv run` would otherwise re-resolve to the highest versions
       UV_RESOLUTION: ${{ matrix.resolution }}
+      # most of the test time is spent compiling small programs that run once
+      XLA_FLAGS: --xla_backend_optimization_level=0 --xla_llvm_disable_expensive_passes=true
     steps:
       - uses: actions/checkout@v7
 
       - name: Install uv and Python
         uses: astral-sh/setup-uv@v10.4.0
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.resolution == 'highest' && '3.14' || '3.11' }}
           enable-cache: true
           cache-dependency-glob: "**/pyproject.toml"
           cache-suffix: ${{ matrix.resolution }}
@@ -68,11 +81,76 @@ jobs:
       - name: List installed dependencies
         run: uv pip list
 
-      - name: Generate test durations
-        run: uv run task durations
+      # The compiled programs are cached across runs: main fills the cache (see
+      # `save-jax-cache`), pull requests only read it. The entries are specific to the
+      # JAX version and to the CPU model, so a mismatch is a cache miss. The cache
+      # restarts empty every week, to drop the programs that no longer exist.
+      - name: Get the week of the JAX compilation cache
+        id: week
+        run: |
+          echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+          touch .before-tests
 
-      - name: Run tests (shard ${{ matrix.group }}/5)
-        run: uv run task test --splits 5 --group ${{ matrix.group }} --splitting-algorithm least_duration
+      - name: Restore the JAX compilation cache
+        uses: actions/cache/restore@v6
+        with:
+          path: jax_cache
+          key: jax-v2-${{ steps.week.outputs.week }}-${{ github.run_id }}
+          restore-keys: |
+            jax-v2-${{ steps.week.outputs.week }}-
+            ${{ github.event_name == 'pull_request' && 'jax-v2-' || '' }}
+
+      - name: Run tests (shard ${{ matrix.group }}/12)
+        run: uv run task test --splits 12 --group ${{ matrix.group }} --splitting-algorithm least_duration
+
+      - name: Keep only the new entries of the JAX compilation cache
+        if: github.event_name != 'pull_request'
+        run: find jax_cache -type f ! -newer .before-tests -delete
+
+      - name: Upload the new entries of the JAX compilation cache
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: jax-cache-${{ matrix.resolution }}-${{ matrix.group }}
+          path: jax_cache
+          if-no-files-found: ignore
+          retention-days: 1
+
+  save-jax-cache:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the week of the JAX compilation cache
+        id: week
+        run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the JAX compilation cache
+        uses: actions/cache/restore@v6
+        with:
+          path: jax_cache
+          key: jax-v2-${{ steps.week.outputs.week }}-${{ github.run_id }}
+          restore-keys: jax-v2-${{ steps.week.outputs.week }}-
+
+      - name: Download the new entries of all the shards
+        uses: actions/download-artifact@v8
+        with:
+          pattern: jax-cache-*
+          path: jax_cache_shards
+
+      # Several shards compile the same program, to different bytes under the same
+      # name. `merge-multiple` extracts the artifacts concurrently, which mixes them,
+      # so the entries are copied one at a time.
+      - name: Add the new entries of all the shards
+        run: |
+          mkdir -p jax_cache
+          find jax_cache_shards -type f -name '*-cache' -exec cp {} jax_cache/ \;
+
+      - name: Save the JAX compilation cache
+        uses: actions/cache/save@v6
+        with:
+          path: jax_cache
+          key: jax-v2-${{ steps.week.outputs.week }}-${{ github.run_id }}
 
   doctest-code:
     runs-on: ubuntu-latest

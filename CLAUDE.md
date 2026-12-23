@@ -28,7 +28,6 @@ Python 3.11+, managed with `uv sync --extra dev`. Prefix commands with `uv run`.
 | `task check`        | ruff + codespell + ty (read-only; fast)          |
 | `task clean`        | same, but auto-fixing                            |
 | `task docserve`     | live docs preview on <http://localhost:8000>     |
-| `task durations`    | write `.test_durations` for CI sharding (rarely) |
 
 **Never run the full test suite locally** — `task all`, `task test`, `task doctest-code`,
 `task doctest-docs`, `task ci` and `task docbuild` are CI's job, unless the user asks.
@@ -75,8 +74,7 @@ Solver names are built from these prefixes, combined as needed (e.g. `sme` = sto
 ```
 tests/
   order.py                     # TEST_INSTANT / TEST_SHORT / TEST_LONG
-  conftest.py                  # sorts tests by tier
-  generate_test_durations.py   # backs `task durations`
+  conftest.py                  # sorts tests by tier, weights the CI shards
   integrator_tester.py         # IntegratorTester: correctness / gradient / hessian
   stochastic_tester.py         # StochasticTester: convergence / statistics / back-action
   systems/                     # physical systems with analytical solutions
@@ -112,10 +110,9 @@ Every test carries a tier from `tests/order.py`, per test or via a module-level
 | `TEST_SHORT`   | up to a few seconds     | Wigner, plotting, small numerics           |
 | `TEST_LONG`    | seconds+, real ODE runs | all solver correctness/gradient/statistics |
 
-Two things depend on them: `conftest.py` runs fast tests first, and
-`generate_test_durations.py` weights the 5 CI shards. The weights are synthetic — derived
-from the markers alone, not from timings — so CI regenerates `.test_durations` before
-each sharded run and the file is git-ignored. Nothing to commit; just get the tier right.
+Two things depend on them, both in `tests/conftest.py`: fast tests run first, and the
+CI shards are balanced with one weight per tier. The weights are synthetic — derived from
+the markers alone, not from timings — so just get the tier right.
 
 ### Solver tests
 
