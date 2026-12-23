@@ -568,6 +568,31 @@ class DSMESolveResult(DiffusiveSolveResult):
 
 
 class SteadyStateResult(Result):
+    r"""Result of the Lindblad master equation steady state computation.
+
+    Returned by [`dq.steadystate()`][dynamiqs.steadystate].
+
+    Attributes:
+        state (qarray of shape (..., n, n)): Steady state, or last state reached if
+            the method did not converge.
+        expects (array of shape (..., len(exp_ops)) or None): Expectation values in
+            the steady state, if specified by `exp_ops`.
+        extra (PyTree or None): Extra data saved with `save_extra()` if specified.
+        infos (PyTree): Method-dependent information on the resolution.
+            `infos.converged` _(array of shape (...))_ is `True` if the stopping
+            criterion of the method was met. With
+            [`TimeEvolution`][dynamiqs.method.TimeEvolution], `infos.time` is the time
+            at which the integration stopped and `infos.steps` its number of steps.
+            With [`LyapunovGMRES`][dynamiqs.method.LyapunovGMRES], `infos.niter` is
+            the number of GMRES cycles.
+        method (Method): Method used.
+        gradient (Gradient or None): Gradient used.
+
+    Methods:
+        block_until_ready(): Waits until the result is computed, then returns it, see
+            [`jax.block_until_ready()`](https://docs.jax.dev/en/latest/_autosummary/jax.block_until_ready.html).
+    """
+
     _saved: SolveSaved
 
     @property
