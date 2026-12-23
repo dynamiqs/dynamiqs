@@ -155,6 +155,8 @@ def _saveat(ts: Array, save: Callable, y0: PyTree) -> tuple[dx.SaveAt, Callable]
 
 
 class _PIDController(dx.PIDController):
+    # Two changes to Diffrax's controller.
+    #
     # Diffrax's controller never shrinks the step after an accepted step. When
     # stability limits the step (a large Hilbert space, a strong dissipation), the
     # error then grows from step to step until a step is rejected, again and again.
@@ -165,6 +167,11 @@ class _PIDController(dx.PIDController):
     # It reads Diffrax's controller state, whose first entry is one over the scaled
     # error of the last accepted step: `test_step_after_accepted_step` fails if a
     # Diffrax release changes it.
+    #
+    # It also retries a rejected step with an earlier end. When the step is only a
+    # few ULP of the time (a short, strong `dq.pwc` bin late in a float32 time axis),
+    # Diffrax's factor times its length can round back to the same end, and the same
+    # step is then rejected until `max_steps`.
 
     def adapt_step_size(
         self,
@@ -192,6 +199,11 @@ class _PIDController(dx.PIDController):
         factor = jax.lax.stop_gradient(factor).astype(jnp.result_type(next_t1))
         shrunk_t1 = next_t0 + (next_t1 - next_t0) * factor
         next_t1 = jnp.where(shrink, shrunk_t1, next_t1)
+        # at least one ULP shorter than the rejected step, but not empty: an empty
+        # step has no error and can't grow again
+        retry_t1 = jnp.minimum(next_t1, eqxi.prevbefore(t1))
+        retry_t1 = jnp.maximum(retry_t1, eqxi.nextafter(next_t0))
+        next_t1 = jnp.where(keep_step, next_t1, retry_t1)
         return keep_step, next_t0, next_t1, made_jump, state, result
 
 
