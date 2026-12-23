@@ -186,7 +186,9 @@ def set_composite(composite: bool):
     `dq.dia` layout is faster. The full matrix is built anyway with `vectorized=True`,
     the `Expm` method, [`dq.mepropagator()`][dynamiqs.mepropagator], the jump solvers,
     the `Rouchon1` method with `normalize=True`, and to compute expectation values on
-    density matrices.
+    density matrices. See the
+    [Composite qarrays](../../../documentation/basics/composite-qarrays.md) tutorial for
+    more details.
 
     Note:
         The default upon importing dynamiqs is `False`.
