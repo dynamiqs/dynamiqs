@@ -6,6 +6,7 @@ import optimistix as optx
 import pytest
 
 import dynamiqs as dq
+from dynamiqs._utils import odd_sized
 from dynamiqs.integrators.core import unrolled_solvers
 from dynamiqs.integrators.core.unrolled_solvers import _UnrolledERK
 
@@ -210,6 +211,23 @@ def test_odd_sized_tangents_match(monkeypatch):
     assert not odd
     assert odd_tangents
     assert jnp.allclose(jacobian_odd, jacobian, rtol=1e-12)
+
+
+@pytest.mark.run(order=TEST_INSTANT)
+def test_odd_sized_keeps_sharded_batch():
+    # a batch of small states is written out with an odd size only on one device:
+    # flattened, a batch split across devices would no longer be split evenly
+    shd = jax.sharding
+    mesh = shd.AbstractMesh((2,), ('batch',), axis_types=(shd.AxisType.Auto,))
+    sharding = shd.NamedSharding(mesh, shd.PartitionSpec('batch'))
+    stage = jax.vmap(lambda x: odd_sized(lambda x: (2 * x,), x, min_size=100))
+
+    def odd(**kwargs):
+        batch = jax.ShapeDtypeStruct((4, 8, 8), jnp.complex64, **kwargs)
+        return 'optimization_barrier' in str(jax.make_jaxpr(stage)(batch))
+
+    assert odd()
+    assert not odd(sharding=sharding)
 
 
 @pytest.mark.run(order=TEST_LONG)

@@ -235,8 +235,8 @@ class _UnrolledERK(dx.AbstractERK):
         # elements, by the kernel that evaluates the stage before it (see
         # `odd_sized`). The size is that of one batch element: under vmap, XLA sees
         # the whole batch, so a batch of smaller states keeps the unrolled kernels.
-        # Smaller states in a forward-mode solve: only their tangents are (see
-        # `_odd_sized_tangents`).
+        # In a forward-mode solve, the tangents of smaller states are too, when their
+        # whole batch is large and on one device (see `_odd_sized_tangents`).
         leaves, treedef = jtu.tree_flatten(y0)
         odd = all(x.size >= MIN_SIZE_ODD for x in leaves)
         if odd:
@@ -253,8 +253,10 @@ class _UnrolledERK(dx.AbstractERK):
 
         def next_stage(k: PyTree, a: np.ndarray) -> tuple[PyTree, PyTree]:
             # the stage k, row-major, and the next stage input
-            if write is None:
+            if not odd:
+                # row-major before the next stage input reads it
                 k = _row_major(k)
+            if write is None:
                 return k, _combine(y0, a, [*ks, k])
             # both written by one kernel
             k, yi = odd_sized_stages(
