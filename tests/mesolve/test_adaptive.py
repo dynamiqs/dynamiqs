@@ -4,7 +4,7 @@ import pytest
 from dynamiqs.gradient import BackwardCheckpointed, Direct, Forward
 from dynamiqs.method import Kvaerno5, Tsit5
 
-from ..integrator_tester import IntegratorTester
+from ..integrator_tester import GRADIENT_MAX_STEPS, IntegratorTester
 from ..order import TEST_LONG
 from ..systems import (
     dense_nojump_cavity,
@@ -34,7 +34,7 @@ class TestMESolveAdaptive(IntegratorTester):
     @pytest.mark.parametrize('system', [dense_ocavity, dia_ocavity, otdqubit])
     @pytest.mark.parametrize('gradient', [Direct(), BackwardCheckpointed(), Forward()])
     def test_gradient(self, system, gradient):
-        self._test_gradient(system, Tsit5(), gradient)
+        self._test_gradient(system, Tsit5(max_steps=GRADIENT_MAX_STEPS), gradient)
 
     # otdqubit: the time-dependent drive makes Kvaerno5's root find fail on some steps
     @pytest.mark.parametrize('system', [dense_ocavity, otdqubit])
