@@ -67,6 +67,15 @@ def test_signm(x):
 
 
 @pytest.mark.run(order=TEST_INSTANT)
+def test_signm_batching():
+    # Pauli products are Hermitian and unitary, hence their own operator sign
+    paulis = dq.stack([dq.sigmaz() & dq.sigmaz(), dq.sigmax() & dq.sigmax()])
+    sign = dq.signm(paulis)
+    assert sign.dims == (2, 2)
+    assert jnp.allclose(sign.to_jax(), paulis.to_jax(), atol=1e-6)
+
+
+@pytest.mark.run(order=TEST_INSTANT)
 def test_trace(x):
     # check that no error is raised while tracing the function
     jax.jit(dq.trace).trace(x)
@@ -108,10 +117,13 @@ def test_tensor(x, y):
 
 
 @pytest.mark.run(order=TEST_INSTANT)
-@pytest.mark.parametrize('layout', [dq.dense, dq.dia])
-def test_tensor_composite(layout):
-    A = dq.destroy(3, layout=layout)
-    B = dq.number(4, layout=layout) + dq.create(4, layout=layout)
+@pytest.mark.parametrize(
+    ('layout_a', 'layout_b'),
+    [(dq.dense, dq.dense), (dq.dia, dq.dia), (dq.dense, dq.dia)],
+)
+def test_tensor_composite(layout_a, layout_b):
+    A = dq.destroy(3, layout=layout_a)
+    B = dq.number(4, layout=layout_b) + dq.create(4, layout=layout_b)
     x = dq.tensor(A, B, composite=True)
     expected = dq.tensor(A, B)
     assert type(x) is CompositeQArray
@@ -134,7 +146,13 @@ def test_tensor_composite_default():
     assert type(dq.destroy(3, 4)[0]) is CompositeQArray
     assert type(dq.tensor(dq.fock(3, 0), dq.fock(4, 0))) is MaterializedQArray
     assert type(dq.thermal_dm((3, 4), (0.1, 0.2))) is MaterializedQArray
-    assert type(dq.tensor(dq.eye(3), dq.eye(4), composite=False)) is MaterializedQArray
+    a = dq.destroy(3, 4)[0]
+    assert type(dq.tensor(a, dq.eye(2), composite=False)) is MaterializedQArray
+    # integer factors stay integer, as in the full matrix
+    i = [[1, 0], [0, 2]]
+    x = dq.tensor(i, i)
+    for y in (x, dq.tensor(x, i), dq.tensor(i, x)):
+        assert y.to_jax().dtype == jnp.int32
 
 
 @pytest.mark.run(order=TEST_INSTANT)
@@ -150,6 +168,9 @@ def test_expect_composite_list(O, psi):
     # a list of composite operators is not stacked into one array
     expected = dq.expect([O._materialize(), 2 * O._materialize()], psi)
     assert jnp.allclose(dq.expect([O, 2 * O], psi), expected)
+    # as for full matrices, each element of the list is a single operator
+    with pytest.raises(ValueError, match=r'must have shape \(n, n\)'):
+        dq.expect([jnp.ones((2, 1, 1)) * O], psi)
 
 
 @pytest.mark.run(order=TEST_INSTANT)
@@ -359,6 +380,25 @@ def test_entropy_relative(a, b, x, y):
     # both are promoted to density matrices: the tolerance of dm vs dm
     assert qt_ket_dm == pytest.approx(dq_ket_dm, rel=1e-5, abs=1e-5)
     assert qt_dm_ket == pytest.approx(dq_dm_ket, rel=1e-5, abs=1e-5)
+
+    # --- sigma with a null eigenvalue, inside and outside the support of rho
+    rho = jnp.diag(jnp.array([0.5, 0.5, 0.0, 0.0, 0.0]))
+    sigma = jnp.diag(jnp.array([0.25, 0.75, 0.0, 0.0, 0.0]))
+    expected = (0.5 * jnp.log(2.0) + 0.5 * jnp.log(2.0 / 3.0)).item()
+    dq_val = dq.entropy_relative(rho, sigma).item()
+    assert dq_val == pytest.approx(expected, rel=1e-5, abs=1e-5)
+    assert dq.entropy_relative(rho, dq.fock_dm(5, 0)) == jnp.inf
+
+    # same states in a rotated basis, where the null eigenvalues are rounding errors
+    U = jnp.linalg.qr(dq.random.complex(jax.random.PRNGKey(0), (5, 5)))[0]
+    dq_val = dq.entropy_relative(U @ rho @ U.mT.conj(), U @ sigma @ U.mT.conj()).item()
+    assert dq_val == pytest.approx(expected, rel=1e-5, abs=1e-5)
+
+    # the gradient is finite on the null eigenvalue
+    f = lambda w: dq.entropy_relative(
+        jnp.diag(jnp.array([0.4, 0.6, 0.0])), jnp.diag(jnp.stack([w, 1 - w, 0.0]))
+    )
+    assert jax.grad(f)(0.25).item() == pytest.approx(-0.4 / 0.25 + 0.6 / 0.75, rel=1e-5)
 
     # === check batching
     b1, b2 = 3, 5

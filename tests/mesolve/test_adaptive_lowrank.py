@@ -7,7 +7,7 @@ from dynamiqs.gradient import BackwardCheckpointed, Direct, Forward
 from dynamiqs.integrators.core.low_rank_integrator import _cholesky_qr2, expval_from_m
 from dynamiqs.method import Kvaerno5, LinearSolver, LowRank, Tsit5
 
-from ..integrator_tester import IntegratorTester
+from ..integrator_tester import GRADIENT_MAX_STEPS, IntegratorTester
 from ..order import TEST_INSTANT, TEST_LONG
 from ..systems import dense_ocavity, dia_ocavity, mixed_ocavity, otdqubit
 
@@ -25,11 +25,11 @@ def _double_precision():
     dq.set_precision('double' if prev_x64 else 'single')
 
 
-def _lowrank_method(system, linear_solver=LinearSolver.QR):
+def _lowrank_method(system, linear_solver=LinearSolver.QR, **ode_kwargs):
     rank = 2 if system is otdqubit else system.n // 2
     return LowRank(
         rank=rank,
-        ode_method=Tsit5(),
+        ode_method=Tsit5(**ode_kwargs),
         linear_solver=linear_solver,
         key=jax.random.PRNGKey(0),
     )
@@ -64,7 +64,8 @@ class TestMESolveAdaptiveLowRank(IntegratorTester):
     @pytest.mark.parametrize('system', [dense_ocavity, dia_ocavity, otdqubit])
     @pytest.mark.parametrize('gradient', [Direct(), BackwardCheckpointed(), Forward()])
     def test_gradient(self, system, gradient, linear_solver):
-        self._test_gradient(system, _lowrank_method(system, linear_solver), gradient)
+        method = _lowrank_method(system, linear_solver, max_steps=GRADIENT_MAX_STEPS)
+        self._test_gradient(system, method, gradient)
 
     @pytest.mark.parametrize('system', [dense_ocavity])
     def test_lowrank_states(self, system):
@@ -155,3 +156,14 @@ def test_cholesky_qr2(monkeypatch, backend, condition):
         b = a @ x0 + 1e-3 * (w - u @ (u.conj().T @ w))
         x = jax.scipy.linalg.solve_triangular(r, q.conj().T @ b)
         assert jnp.allclose(x, x0, rtol=1e-8, atol=0)
+
+
+@pytest.mark.run(order=TEST_LONG)
+def test_nan_eigh_raises(monkeypatch):
+    # on GPU, eigh can return NaN (jax-ml/jax#32641)
+    eigh = jnp.linalg.eigh
+    monkeypatch.setattr(jnp.linalg, 'eigh', lambda a: [x * jnp.nan for x in eigh(a)])
+    H, rho0 = dq.number(4), dq.fock_dm(4, 0)
+    method = LowRank(rank=2, ode_method=Tsit5(), key=jax.random.PRNGKey(0))
+    with pytest.raises(RuntimeError, match='jax-ml/jax#32641'):
+        dq.mesolve(H, [dq.destroy(4)], rho0, [0.0, 1.0], method=method)

@@ -19,7 +19,12 @@ from jaxtyping import ArrayLike, PyTree
 from qutip import Qobj
 
 from .._utils import is_batched_scalar, obj_type_str
-from .dataarray import IndexType, in_last_two_dims, key_touches_last_two_dims
+from .dataarray import (
+    IndexType,
+    in_last_two_dims,
+    key_touches_last_two_dims,
+    squeezable_batch_axes,
+)
 from .dense_dataarray import DenseDataArray
 from .layout import Layout, dia
 from .materialized_qarray import MaterializedQArray
@@ -52,19 +57,16 @@ def get_composite(composite: bool | None = None) -> bool:
 
 
 def _devices(x: PyTree) -> set[Device]:
-    # devices of every array leaf; tracers are skipped since they have no device
+    # devices of the committed array leaves: JAX moves an uncommitted array to the
+    # device of the others, and tracers have no device
     return {
         device
         for leaf in jax.tree_util.tree_leaves(x)
-        if isinstance(leaf, Array) and not isinstance(leaf, jax.core.Tracer)
+        if isinstance(leaf, Array)
+        and not isinstance(leaf, jax.core.Tracer)
+        and leaf.committed
         for device in leaf.devices()
     }
-
-
-def _squeezable_batch_axes(shape: tuple[int, ...]) -> tuple[int, ...]:
-    # batch-axis positions of size 1, i.e. the axes an unqualified `squeeze()`
-    # removes without touching the matrix axes
-    return tuple(i for i, n in enumerate(shape[:-2]) if n == 1)
 
 
 def _batch_broadcastable(x_shape: tuple[int, ...], y_shape: tuple[int, ...]) -> bool:
@@ -351,7 +353,7 @@ class CompositeTerm(eqx.Module):
         if axis is None:
             if self.shape[-2] == 1 or self.shape[-1] == 1:
                 return self._materialize().squeeze(axis=None)
-            axis = _squeezable_batch_axes(self.shape)
+            axis = squeezable_batch_axes(self.shape)
         elif in_last_two_dims(axis, len(self.shape)):
             return self._materialize().squeeze(axis=axis)
 
@@ -400,10 +402,11 @@ class CompositeTerm(eqx.Module):
         return jnp.asarray(self.coeff)[..., None] * reduce(kron, eigvals)
 
     def devices(self) -> set[Device]:
-        # delegate, so that a term reports the devices its materialized form would
-        # and refuses the same way under tracing. `_devices` is for the invariants
-        # that must hold while traced, not for this.
-        return set().union(*(op.devices() for op in self.operators))
+        # a term reports the devices its materialized form would, i.e. those of its
+        # committed arrays if any. The operators are asked first, so that it refuses
+        # the same way as them under tracing
+        devices = set().union(*(op.devices() for op in self.operators))
+        return _devices(self) or devices
 
     def _has_hermitian_factors(self) -> Array:
         # exact, so that the Kronecker product is exactly Hermitian too and the
@@ -671,7 +674,7 @@ class CompositeQArray(QArray):
                 f'got layout {self.layout!r}.'
             )
         # the offsets of a sum are the union of the offsets of its terms (see
-        # `add_sparsedia_sparsedia`), and no diagonal is ever dropped
+        # `sum_sparsedia`), and no diagonal is ever dropped
         return len(set().union(*(term._offsets() for term in self.terms)))
 
     # === Array methods ===
@@ -799,7 +802,7 @@ class CompositeQArray(QArray):
         if axis is None:
             if self.shape[-2] == 1 or self.shape[-1] == 1:
                 return self._materialize().squeeze(axis=None)
-            axis = _squeezable_batch_axes(self.shape)
+            axis = squeezable_batch_axes(self.shape)
         elif in_last_two_dims(axis, self.ndim):
             return self._materialize().squeeze(axis=axis)
         terms = self.broadcast_to(*self.shape).terms
@@ -831,7 +834,8 @@ class CompositeQArray(QArray):
 
     def devices(self) -> set[Device]:
         # see `CompositeTerm.devices`
-        return set().union(*(term.devices() for term in self.terms))
+        devices = set().union(*(term.devices() for term in self.terms))
+        return _devices(self) or devices
 
     def isherm(self, rtol: float = 1e-5, atol: float = 1e-8) -> Array:
         # SUFFICIENT: Hermitian factors prove it, but a Hermitian sum may have none
@@ -1106,7 +1110,8 @@ class CompositeQArray(QArray):
                 or not _batch_broadcastable(self.shape, y.shape)
             ):
                 return self._materialize() & y
-            terms = tuple(term & CompositeTerm((y,)) for term in self.terms)
+            # a coefficient of 1, not 1.0, so that integer factors stay integer
+            terms = tuple(term & CompositeTerm((y,), coeff=1) for term in self.terms)
         else:
             if not _batch_broadcastable(self.shape, y.shape):
                 return self._materialize() & y._materialize()
@@ -1127,7 +1132,7 @@ class CompositeQArray(QArray):
             or not _batch_broadcastable(self.shape, y.shape)
         ):
             return y & self._materialize()
-        terms = tuple(CompositeTerm((y,)) & term for term in self.terms)
+        terms = tuple(CompositeTerm((y,), coeff=1) & term for term in self.terms)
         return replace(self, dims=y.dims + self.dims, terms=terms)
 
     # === Element-wise ===

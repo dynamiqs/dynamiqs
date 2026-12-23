@@ -120,7 +120,11 @@ class JSSESolveEventIntegrator(
         # === solve until the next click event
         cond_fn = lambda t, y, *a, **kw: y.norm() ** 2 - rand  # noqa: ARG005
         event = dx.Event(cond_fn, self.method.root_finder)
-        ts = jnp.where(self.ts >= y.t, self.ts, y.t)  # clip times to start at y.t
+        # Under vmap a finished trajectory still runs this solve, and its result is
+        # discarded. Starting it just before t1 lets Diffrax save all its times in a
+        # single step, instead of at every step of the other trajectories.
+        tstart = jnp.where(y.t < self.t1, y.t, jnp.nextafter(self.t1, self.t0))
+        ts = jnp.where(self.ts >= tstart, self.ts, tstart)  # clip times to start
         solution = self._solve_noclick(ts, y.psi, event=event, save=self.save)
 
         # === collect solve result
@@ -128,10 +132,13 @@ class JSSESolveEventIntegrator(
         assert solution.ts is not None
         new_saved = solution.ys[0]
         psiclick, tclick = solution.ys[1][0], solution.ts[1][0]
-
-        y = replace(y, psi=psiclick, t=tclick)
         click_occurred = solution.event_mask
         assert click_occurred is not None
+
+        # Without a click, the solve can stop up to 2 ULP before t1, just before an
+        # operator jumps (see `DiffraxIntegrator.diffeqsolve`): the time is still t1.
+        t = jnp.where(click_occurred, tclick, self.t1)
+        y = replace(y, psi=psiclick, t=t)
 
         # === save intermediate states, expectation values and extras
         save_cond = lambda y: (
@@ -212,7 +219,7 @@ class JSSESolveEventIntegrator(
         )
 
         # === return result
-        saved = self.postprocess_saved(yend.saved, yend.psi[None, ...])
+        saved = self.postprocess_saved(yend.saved, yend.psi.unit()[None, ...])
         return JumpSolveSaved(saved.ysave, saved.extra, saved.Esave, yend.clicktimes)
 
 

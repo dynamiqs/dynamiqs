@@ -58,7 +58,7 @@ Array(1.434+0.j, dtype=complex64)
 Alternatively, we can also plot the Wigner function of the evolved state.
 
 ```python
-gif = dq.plot.wigner_gif(result.states, ymax=3.0, gif_duration=10.0)
+gif = dq.plot.wigner_gif(result.states, ymax=3.0, gif_duration=5.0)
 ```
 
 <!-- invisible-code-block: python
@@ -75,7 +75,7 @@ One of the most striking features of the Kerr oscillator is the periodic revival
 
 ```python
 # simulation parameters
-n = 32
+n = 16
 K = 1.0
 kappa = 0.02
 alpha0 = 2.0
@@ -129,7 +129,7 @@ psi0 = dq.coherent(n, alpha0s)  # dq.coherent accepts a batched input
 
 # save times
 T = jnp.pi / K  # a single revival
-tsave = jnp.linspace(0.0, T, 100)
+tsave = jnp.array([0.0, T])  # only the initial and final fields are needed
 
 # run batched simulation
 result = dq.mesolve(H, jump_ops, psi0, tsave, exp_ops=exp_ops)
@@ -161,7 +161,7 @@ Because this regime describes an **effective two-level system**, we can observe 
 
 ```python
 # simulation parameters
-n = 8
+n = 5
 K = 200.0
 epsilon = 40.0
 kappa = 1.0
@@ -245,10 +245,10 @@ Then, we can define our sweeping parameters, and run the simulation by combining
 from functools import partial
 
 # simulation parameters
-n = 8
+n = 5
 K = 200.0
 kappa = 1.0
-ntsave = 401
+ntsave = 101
 
 # parameters to sweep
 Ts = jnp.linspace(0.05, 0.5, 24)
@@ -310,15 +310,14 @@ To do so, we use the [`optax`](https://optax.readthedocs.io/en/latest/) library 
 import optax
 
 # simulation parameters
-n = 8
+n = 5
 K = 200.0
 kappa = 1.0
 T = 0.2
-ntsave = 401
 
 # optimization parameters
 ntpulse = 101  # number of pieces in the parametrized pulse
-nepochs = 300  # number of optimization epochs
+nepochs = 200  # number of optimization epochs
 learning_rate = 0.2  # gradient descent learning rate
 
 # operators, initial state, and expectation operator
@@ -329,7 +328,7 @@ psi0 = dq.basis(n, 0)
 exp_ops = [dq.proj(dq.basis(n, 0)), dq.proj(dq.basis(n, 1))]
 
 # save times and pulse times (not necessarily the same)
-tsave = jnp.linspace(0.0, T, ntsave)
+tsave = jnp.array([0.0, T])  # only the final state is needed
 tpulse = jnp.linspace(0.0, T, ntpulse)
 
 
@@ -350,12 +349,10 @@ def compute_fidelity(amps):
 
 
 # losses to minimize
-@jax.jit
 def compute_fidelity_loss(amps, weight=1.0):
     return weight * (1 - compute_fidelity(amps))
 
 
-@jax.jit
 def compute_smoothness_loss(amps, weight=1e-4):
     return weight * jnp.sum(jnp.abs(jnp.diff(jnp.pad(amps, 1))) ** 2)
 
@@ -363,12 +360,12 @@ def compute_smoothness_loss(amps, weight=1e-4):
 # seed amplitudes
 amps_seed = 0.5 * jnp.pi / T * jnp.ones(ntpulse - 1) + 1j * jnp.zeros(ntpulse - 1)
 
-# optimization loop
 optimizer = optax.adam(learning_rate)
-amps = amps_seed
-opt_state = optimizer.init(amps)
-losses = []
-for _ in range(nepochs):
+
+
+# optimization step, compiled as a whole with `jax.jit`
+@jax.jit
+def update(amps, opt_state):
     # compute losses and their gradients with `jax.value_and_grad`
     fidelity_loss, fidelity_grad = jax.value_and_grad(compute_fidelity_loss)(amps)
     smoothness_loss, smoothness_grad = jax.value_and_grad(compute_smoothness_loss)(amps)
@@ -377,9 +374,16 @@ for _ in range(nepochs):
     # update amplitudes with optimizer
     updates, opt_state = optimizer.update(grads.conj(), opt_state)
     amps = optax.apply_updates(amps, updates)
+    return amps, opt_state, (fidelity_loss, smoothness_loss)
 
-    # store losses
-    losses.append([fidelity_loss, smoothness_loss])
+
+# optimization loop
+amps = amps_seed
+opt_state = optimizer.init(amps)
+losses = []
+for _ in range(nepochs):
+    amps, opt_state, loss = update(amps, opt_state)
+    losses.append(loss)
 
 # plot optimized pulse
 dq.plot.pwc_pulse(tpulse, amps)

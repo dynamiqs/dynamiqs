@@ -57,7 +57,7 @@ method = dq.method.LyapunovGMRES()
 result = dq.steadystate(H, [a], method=method)
 ```
 
-`LyapunovGMRES` requires a unique steady state and fails on some systems (see the [Steady states](steady-states.md#choosing-a-method) tutorial). For these, use `TimeEvolution`: with its default explicit method `Tsit5`, the memory of the steady state and of its forward-mode gradient also grows as $O(n^2)$. An implicit ODE method, such as `TimeEvolution(ode_method=dq.method.Kvaerno5())`, solves $n^2\times n^2$ linear systems with a dense solver, which takes $O(n^4)$ memory. Below a gap of about $10^{-5}$, both methods can be inaccurate in single precision: use double precision (see [Devices and precision](devices-and-precision.md)).
+`LyapunovGMRES` requires a unique steady state (see the [Steady states](steady-states.md#choosing-a-method) tutorial). Otherwise, or if it does not converge, use `TimeEvolution`: with its default explicit method `Tsit5`, the memory of the steady state and of its forward-mode gradient also grows as $O(n^2)$. An implicit ODE method, such as `TimeEvolution(ode_method=dq.method.Kvaerno5())`, solves $n^2\times n^2$ linear systems with a dense solver, which takes $O(n^4)$ memory. Below a gap of about $10^{-5}$, both methods can be inaccurate in single precision: use double precision (see [Devices and precision](devices-and-precision.md)).
 
 ## Store operators in the `dia` layout
 
@@ -85,7 +85,7 @@ QArray: shape=(8, 8), dims=(8,), dtype=complex64, layout=dia, ndiags=1
 
 ## Store the operators of several subsystems as composite qarrays
 
-A [composite qarray](composite-qarrays.md) stores an operator as tensor products of small factors, one per subsystem. Whether it beats the full matrix depends on the factors. In our benchmarks of [`dq.mesolve()`][dynamiqs.mesolve] on an NVIDIA A100 GPU:
+A [composite qarray](composite-qarrays.md) stores an operator as tensor products of small factors, one per subsystem. Whether it beats the full matrix depends on the factors and on the size: on CPU or at moderate sizes, it can be slower. In our benchmarks of [`dq.mesolve()`][dynamiqs.mesolve] on an NVIDIA A100 GPU:
 
 - **Dense factors**: with dense local Hamiltonians, couplings and jump operators on two subsystems, composite qarrays were 2.8 times faster than the full dense matrix at dimension 1024, and 10 times faster at dimension 4096. They compiled as fast or faster.
 - **Sparse factors**: the full matrix in the `dia` layout was about 3 times faster than composite qarrays on coupled cavities, and 3 to 4 times faster on qubit chains, where it also compiled 6 to 10 times faster. On coupled cavities, composite qarrays were still 6.5 to 7.4 times faster than the full dense matrix.
@@ -153,6 +153,16 @@ EQX_ON_ERROR=off python simulation.py
 ```
 
 Because of compiler differences, the gain depends on the backend, but it can amount to several tens of percent speedup. This disables the checks entirely, so an invalid input silently produces a wrong result rather than an error. Validate your inputs with a short run first, then turn the checks off for production.
+
+### Keep the solver loop on the GPU
+
+On NVIDIA GPUs, XLA records the kernels of a compiled program into CUDA graphs, called command buffers, and launches each graph with a single call. By default these graphs stop at loops and conditionals, so at every step of the solver the GPU waits for the host to check the loop condition and launch the next step. When the steps are short, as in small and medium systems, these round trips take a large part of the run time. Adding loops and conditionals to the recorded commands keeps the whole solver loop on the GPU:
+
+```shell
+XLA_FLAGS=--xla_gpu_enable_command_buffer=+WHILE,+CONDITIONAL python simulation.py
+```
+
+For example, with jaxlib 0.12.1 this made our benchmark simulations 1.33 times faster on an RTX 5070 Ti and 1.10 times faster on a V100 (geometric mean over 21 simulations, up to 1.7 and 1.3 times), with the same compile time and the same results. Simulations whose steps already keep the GPU busy gain little, and very short ones can be slightly slower.
 
 ### Simulate larger systems than the GPU memory
 

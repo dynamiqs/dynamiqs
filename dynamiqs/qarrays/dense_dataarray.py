@@ -18,6 +18,7 @@ from .dataarray import (
     IndexType,
     in_last_two_dims,
     key_touches_last_two_dims,
+    squeezable_batch_axes,
 )
 from .layout import Layout, dense
 from .sparsedia_primitives import _bkron, array_to_sparsedia
@@ -102,6 +103,10 @@ class DenseDataArray(DataArray):
             return replace(self, data=data)
 
     def squeeze(self, axis: int | tuple[int, ...] | None = None) -> DataArray | Array:
+        # `axis=None` only modifies the last two dimensions if one has size 1
+        if axis is None and 1 not in self.shape[-2:]:
+            axis = squeezable_batch_axes(self.shape)
+
         data = self.data.squeeze(axis=axis)
 
         # return array if last two dimensions are modified, DataArray otherwise

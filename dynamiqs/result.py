@@ -22,10 +22,10 @@ __all__ = [
     'JSMESolveResult',
     'MESolveLowRankResult',
     'MESolveResult',
-    'MESteadyStateResult',
     'DSMESolveResult',
     'SEPropagatorResult',
     'SESolveResult',
+    'SteadyStateResult',
 ]
 
 
@@ -72,10 +72,6 @@ class DiffusiveSolveSaved(SolveSaved):
 
 class PropagatorSaved(Saved):
     pass
-
-
-class SteadyStateSaved(SolveSaved):
-    residual: Array
 
 
 class FloquetSaved(Saved):
@@ -301,56 +297,6 @@ class MESolveLowRankResult(MESolveResult):
     def _str_parts(self) -> dict[str, str | None]:
         d = super()._str_parts()
         return d | {'Lowrank states': _array_str(self.lowrank_states)}
-
-
-class MESteadyStateResult(Result):
-    r"""Result of the Lindblad master equation steady state computation.
-
-    Returned by [`dq.mesteadystate()`][dynamiqs.mesteadystate].
-
-    Attributes:
-        state (qarray of shape (..., n, n)): Steady state, or last state of the
-            method if it did not converge.
-        expects (array of shape (..., len(exp_ops)) or None): Expectation values of
-            the steady state, if specified by `exp_ops`.
-        residual (array of shape (...)): Root mean square of the matrix elements of
-            $\mathcal{L}(\rho)$ for the returned state.
-        infos (PyTree): Method-dependent information on the resolution.
-            `infos.converged` _(array of shape (...))_ is `True` if the stopping
-            criterion of the method was met. With
-            [`DiffraxSteadyState`][dynamiqs.method.DiffraxSteadyState], `infos.time`
-            is the time at which the integration stopped and `infos.steps` its
-            number of steps. With [`LyapunovGMRES`][dynamiqs.method.LyapunovGMRES],
-            `infos.niter` is the number of GMRES cycles.
-        method (Method): Method used.
-        gradient (Gradient or None): Gradient used.
-
-    Methods:
-        block_until_ready(): Waits until the result is computed, then returns it, see
-            [`jax.block_until_ready()`](https://docs.jax.dev/en/latest/_autosummary/jax.block_until_ready.html).
-    """
-
-    _saved: SteadyStateSaved
-
-    @property
-    def state(self) -> QArray:
-        return self._ysave
-
-    @property
-    def expects(self) -> Array | None:
-        return self._saved.Esave
-
-    @property
-    def residual(self) -> Array:
-        return self._saved.residual
-
-    def _str_parts(self) -> dict[str, str | None]:
-        d = super()._str_parts()
-        return d | {
-            'State': _array_str(self.state),
-            'Expects': _array_str(self.expects),
-            'Residual': _array_str(self.residual),
-        }
 
 
 class SEPropagatorResult(PropagatorResult):
@@ -619,3 +565,47 @@ class DSMESolveResult(DiffusiveSolveResult):
         block_until_ready(): Waits until the result is computed, then returns it, see
             [`jax.block_until_ready()`](https://docs.jax.dev/en/latest/_autosummary/jax.block_until_ready.html).
     """
+
+
+class SteadyStateResult(Result):
+    r"""Result of the Lindblad master equation steady state computation.
+
+    Returned by [`dq.steadystate()`][dynamiqs.steadystate].
+
+    Attributes:
+        state (qarray of shape (..., n, n)): Steady state, or last state reached if
+            the method did not converge.
+        expects (array of shape (..., len(exp_ops)) or None): Expectation values in
+            the steady state, if specified by `exp_ops`.
+        extra (PyTree or None): Extra data saved with `save_extra()` if specified.
+        infos (PyTree): Method-dependent information on the resolution.
+            `infos.converged` _(array of shape (...))_ is `True` if the stopping
+            criterion of the method was met. With
+            [`TimeEvolution`][dynamiqs.method.TimeEvolution], `infos.time` is the time
+            at which the integration stopped and `infos.steps` its number of steps.
+            With [`LyapunovGMRES`][dynamiqs.method.LyapunovGMRES], `infos.niter` is
+            the number of GMRES cycles.
+        method (Method): Method used.
+        gradient (Gradient or None): Gradient used.
+
+    Methods:
+        block_until_ready(): Waits until the result is computed, then returns it, see
+            [`jax.block_until_ready()`](https://docs.jax.dev/en/latest/_autosummary/jax.block_until_ready.html).
+    """
+
+    _saved: SolveSaved
+
+    @property
+    def state(self) -> QArray:
+        return self._ysave
+
+    @property
+    def expects(self) -> Array | None:
+        return self._saved.Esave
+
+    def _str_parts(self) -> dict[str, str | None]:
+        d = super()._str_parts()
+        return d | {
+            'State': _array_str(self.state),
+            'Expects': _array_str(self.expects),
+        }

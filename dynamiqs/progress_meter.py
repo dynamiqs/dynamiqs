@@ -101,7 +101,15 @@ class _DiffraxTqdmProgressMeter(dx.TqdmProgressMeter):
             '|{bar}| {percentage:5.1f}% ◆ elapsed {elapsed_custom} '
             '◆ remaining {remaining_custom}'
         )
-        return _TqdmCustom(total=100, unit='%', bar_format=bar_format)
+        # with the default `miniters`, tqdm learns a minimum progress increment from
+        # the fastest rate seen, and the bar freezes if the solve then slows down
+        return _TqdmCustom(total=100, unit='%', bar_format=bar_format, miniters=0)
+
+    @staticmethod
+    def _step_bar(bar: tqdm, progress: float | Array | np.ndarray) -> None:
+        # update already redraws at most every mininterval, so skip refresh
+        bar.n = round(100 * float(progress), 2)
+        bar.update(n=0)
 
 
 class TqdmProgressMeter(AbstractProgressMeter):

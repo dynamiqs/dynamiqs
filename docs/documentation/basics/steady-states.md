@@ -38,7 +38,7 @@ The first approach integrates the master equation from an initial state, as [`dq
 
 The second approach solves $\mathcal{L}(\rho)=0$ as a linear system. The Liouvillian is singular, so the system is first deflated with the condition $\tr{\rho}=1$, which makes it invertible when the steady state is unique. A dense solver costs $O(n^6)$ in time and $O(n^4)$ in memory, which is prohibitive beyond $n\approx 100$.
 
-An iterative solver such as GMRES avoids this cost, because it only applies $\mathcal{L}$ to $n\times n$ matrices. It converges in few iterations with a good **preconditioner**, a cheap approximation of $\mathcal{L}^{-1}$. Dynamiqs uses the inverse of the no-jump part of the Liouvillian, $\mathcal{S}(X)=H_\mathrm{nh}X+XH_\mathrm{nh}^\dag$ with $H_\mathrm{nh}=-iH-\frac12\sum_kL_k^\dag L_k$, which is cheap to invert in the eigenbasis of $H_\mathrm{nh}$.
+An iterative solver such as GMRES avoids this cost, because it only applies $\mathcal{L}$ to $n\times n$ matrices. It converges in few iterations with a good **preconditioner**, a cheap approximation of $\mathcal{L}^{-1}$. Dynamiqs uses the inverse of the no-jump part of the Liouvillian, $\mathcal{S}(X)=H_\mathrm{nh}X+XH_\mathrm{nh}^\dag$ with $H_\mathrm{nh}=-iH-\frac12\sum_kL_k^\dag L_k$, which it inverts approximately with a few tens of $n\times n$ matrix products (squared Smith method).
 
 ^^Space complexity^^: $O(n^2\times\text{Krylov space size})$.
 
@@ -81,7 +81,7 @@ The `method` argument selects one of two methods:
 
 | Method | Approach | When to use it |
 | --- | --- | --- |
-| [`TimeEvolution`][dynamiqs.method.TimeEvolution] (default) | Integrates the master equation, with `Tsit5` by default, until $\mathcal{L}(\rho)$ is small enough. | Small systems, non-unique steady states, and systems on which `LyapunovGMRES` fails. |
+| [`TimeEvolution`][dynamiqs.method.TimeEvolution] (default) | Integrates the master equation, with `Tsit5` by default, until $\mathcal{L}(\rho)$ is small enough. | Small systems, non-unique steady states, and systems on which `LyapunovGMRES` does not converge. |
 | [`LyapunovGMRES`][dynamiqs.method.LyapunovGMRES] | Solves the deflated linear system with preconditioned GMRES. | Large systems with a unique steady state, especially with a small Liouvillian gap, and reverse-mode gradients. |
 
 The initial state and the ODE method of the time evolution are arguments of the method, as in `dq.method.TimeEvolution(rho0=rho0, ode_method=dq.method.Dopri8(rtol=1e-9, atol=1e-9))`. Continuing the last example with `LyapunovGMRES`:
@@ -102,8 +102,8 @@ Expects : Array complex64 (2,) | 0.0 Kb
 
 Both methods stop when $\|\mathcal{L}(\rho)\| \leq \mathrm{atol} + \mathrm{rtol}\,\|\mathcal{L}\|$, with $\|\mathcal{L}(\rho)\|$ the Frobenius norm and $\|\mathcal{L}\| = 2\|H\| + 2\sum_k\|L_k\|^2$ (spectral norms) a bound on the norm of the Lindbladian. `LyapunovGMRES` adds a term on the trace of $\rho$ to the residual. By default `rtol` is `1e-6` and `atol` is `0`, so the criterion does not depend on the unit of the frequencies. A small residual does not imply a small error, because the error on the state is about $\|\mathcal{L}(\rho)\|$ divided by the Liouvillian gap. When the gap is small compared to $\|\mathcal{L}\|$, as for cat qubits, decrease `rtol`. With `TimeEvolution`, keep the tolerances of `ode_method` about 1000 times below `rtol`, in double precision if needed.
 
-!!! Warning "When `LyapunovGMRES` fails"
-    The preconditioner loses accuracy when the eigenvectors of $H_\mathrm{nh}$ are ill-conditioned, typically for large driven or squeezed modes in single precision, such as a resonantly driven cavity. The method then fails to converge, with `result.infos.converged` set to `False`. Its gradient can also fail on its own: it is NaN if one of its linear solves does not converge. For these systems, use [`TimeEvolution`][dynamiqs.method.TimeEvolution] or double precision (see [Devices and precision](devices-and-precision.md)).
+!!! Warning "Very slow modes in single precision"
+    Single precision cannot resolve a mode that relaxes much more slowly than the rest of the system. When the Liouvillian gap is below about $10^{-5}$ times the other rates, `LyapunovGMRES` can report `converged=True` with a wrong state, and its gradient is NaN. Use double precision in this case (see [Devices and precision](devices-and-precision.md)). A gradient is also NaN if one of its linear solves does not converge, even when the state converged.
 
 ### Non-unique steady states
 
@@ -129,7 +129,7 @@ When the steady state is not unique, the one reached is the long-time limit of `
 0.433
 ```
 
-From $I/n$, half of the population is in odd Fock states, which gives $(\ket0\bra0+\ket1\bra1)/2$. From $\ket3$, the steady state is $\ket1$. From $(\ket2+\ket3)/\sqrt2$, part of the coherence survives. Use `TimeEvolution` for such systems: [`LyapunovGMRES`][dynamiqs.method.LyapunovGMRES] requires a unique steady state, and can otherwise report `converged=True` while returning one of the steady states, with no way to choose which.
+From $I/n$, half of the population is in odd Fock states, which gives $(\ket0\bra0+\ket1\bra1)/2$. From $\ket3$, the steady state is $\ket1$. From $(\ket2+\ket3)/\sqrt2$, part of the coherence survives. Use `TimeEvolution` for such systems: [`LyapunovGMRES`][dynamiqs.method.LyapunovGMRES] requires a unique steady state, and can otherwise report `converged=True` for a solution of $\mathcal{L}(\rho)=0$ which is not a density matrix, with negative eigenvalues.
 
 ## Batching steady state computations
 

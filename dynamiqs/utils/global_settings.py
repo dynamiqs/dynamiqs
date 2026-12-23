@@ -178,12 +178,15 @@ def set_composite(composite: bool):
     returned by the state functions are always stored as full matrices, and the
     solvers convert a composite initial density matrix to a full matrix.
 
-    Composite qarrays pay off when the operators acting on each subsystem are dense:
-    [`dq.mesolve()`][dynamiqs.mesolve] then runs up to 10 times faster than with the
-    full dense matrix. On sparse operators, such as bosonic modes or qubit chains, the
-    full matrix in the `dq.dia` layout is faster. The full matrix is built anyway with
-    `vectorized=True`, the `Expm` method, [`dq.mepropagator()`][dynamiqs.mepropagator]
-    and the jump solvers. See the
+    Composite qarrays pay off for large systems whose operators acting on each
+    subsystem are dense: on an A100 GPU with $n=4096$,
+    [`dq.mesolve()`][dynamiqs.mesolve] runs up to 10 times faster than with the full
+    dense matrix. On CPU or at moderate sizes, they can be slower than the full matrix.
+    On sparse operators, such as bosonic modes or qubit chains, the full matrix in the
+    `dq.dia` layout is faster. The full matrix is built anyway with `vectorized=True`,
+    the `Expm` method, [`dq.mepropagator()`][dynamiqs.mepropagator], the jump solvers,
+    the `Rouchon1` method with `normalize=True`, and to compute expectation values on
+    density matrices. See the
     [Composite qarrays](../../../documentation/basics/composite-qarrays.md) tutorial for
     more details.
 

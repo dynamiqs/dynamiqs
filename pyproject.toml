@@ -61,7 +61,7 @@ dev = [
     "black",  # needed by mkdocstrings to format function signatures
     "flit",
     "optax",  # for gradient descent tutorials
-    "ty",
+    "ty>=0.0.114",
 ]
 
 [tool.ruff]
@@ -120,7 +120,7 @@ division-by-zero = "error"
 possibly-unresolved-reference = "error"
 unused-ignore-comment = "error"
 # equinox modules are frozen, so narrowing a field type in a subclass is sound
-invalid-mutable-override = "ignore"
+incompatible-mutable-override = "ignore"
 
 # === taskipy tasks definition ===
 
@@ -159,16 +159,14 @@ help = "run the unit tests suite (pytest)"
 cmd = 'python -m benchmarks'
 help = "run the timing benchmarks (see benchmarks/README.md)"
 
-[tool.taskipy.tasks.durations]
-cmd = 'echo "\n>>> generate .test_durations" && pytest tests --collect-only -q -p tests.generate_test_durations'
-help = "regenerate .test_durations for CI test sharding (pytest-split)"
+# the examples of a file share their variables, so `--dist=loadfile` keeps them together
 
 [tool.taskipy.tasks.doctest-code]
-cmd = 'echo "\n>>> pytest dynamiqs" && python docs/remove_figs.py docs/figs_code && pytest dynamiqs'
+cmd = 'echo "\n>>> pytest dynamiqs" && python docs/remove_figs.py docs/figs_code && pytest -n=auto --dist=loadfile dynamiqs'
 help = "check code docstrings examples (doctest)"
 
 [tool.taskipy.tasks.doctest-docs]
-cmd = 'echo "\n>>> pytest docs" && python docs/remove_figs.py docs/figs_docs && pytest docs'
+cmd = 'echo "\n>>> pytest docs" && python docs/remove_figs.py docs/figs_docs && pytest -n=auto --dist=loadfile docs'
 help = "check documentation examples (doctest)"
 
 [tool.taskipy.tasks.doctest]
