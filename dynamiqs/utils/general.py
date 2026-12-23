@@ -198,7 +198,7 @@ def signm(x: QArrayLike) -> QArray:
     $$
         \mathrm{sign}(A) = U\,\mathrm{diag}(\mathrm{sign}(\lambda_1),\dots,\mathrm{sign}(\lambda_n))\,U^\dagger,
     $$
-    where $\mathrm{sign}(x)$ is the sign of $x\in\R$.
+    where $\mathrm{sign}(x)$ is the sign of $x\in\R$, with $\mathrm{sign}(0)=0$.
 
     Args:
         x (qarray-like of shape (..., n, n)): Square Hermitian matrix.
@@ -215,22 +215,26 @@ def signm(x: QArrayLike) -> QArray:
         QArray: shape=(2, 2), dims=(2,), dtype=complex64, layout=dense
         [[0.+0.j 1.+0.j]
          [1.+0.j 0.+0.j]]
-        >>> dq.position(3)
-        QArray: shape=(3, 3), dims=(3,), dtype=complex64, layout=dia, ndiags=2
-        [[    ⋅     0.5  +0.j     ⋅    ]
-         [0.5  +0.j     ⋅     0.707+0.j]
-         [    ⋅     0.707+0.j     ⋅    ]]
-        >>> dq.signm(dq.position(3))
-        QArray: shape=(3, 3), dims=(3,), dtype=complex64, layout=dense
-        [[-0.667+0.j  0.577+0.j  0.471+0.j]
-         [ 0.577+0.j  0.   +0.j  0.816+0.j]
-         [ 0.471+0.j  0.816+0.j -0.333+0.j]]
+        >>> dq.signm(dq.sigmaz() + dq.sigmax())
+        QArray: shape=(2, 2), dims=(2,), dtype=complex64, layout=dense
+        [[ 0.707+0.j  0.707+0.j]
+         [ 0.707+0.j -0.707+0.j]]
     """  # noqa: E501
     x = asqarray(x)
     x = check_hermitian(x, 'x')
-    L, Q = x.asdense()._eigh()
-    array = (Q * jnp.sign(L)[..., None, :]) @ Q.conj().mT
-    return asqarray(array, dims=x.dims)
+    dims, x = x.dims, x.to_jax()
+    Q = jnp.linalg.eigh(x)[1]
+    # A null eigenvalue comes out of the eigensolver as a rounding error of either sign,
+    # and so can a small one. So each eigenvalue is computed again as q† x q, whose
+    # rounding error is relative to the size of its terms: the small eigenvalues of a
+    # diagonal x are exact. The rounding error on q itself adds a term in tol².
+    L = (Q.conj() * (x @ Q)).sum(-2).real
+    size = (jnp.abs(Q) * (jnp.abs(x) @ jnp.abs(Q))).sum(-2)
+    tol = L.shape[-1] * jnp.finfo(L.dtype).eps
+    null = jnp.abs(L) <= tol * size + tol**2 * size.max(-1, keepdims=True)
+    sign = jnp.where(null, 0, jnp.sign(L))
+    array = (Q * sign[..., None, :]) @ Q.conj().mT
+    return asqarray(array, dims=dims)
 
 
 def trace(x: QArrayLike) -> Array:

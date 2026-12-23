@@ -76,6 +76,17 @@ def test_signm_batching():
 
 
 @pytest.mark.run(order=TEST_INSTANT)
+def test_signm_null_eigenvalue():
+    # the sign of a null eigenvalue is 0: position(3) has eigenvalues -0.87, 0 and 0.87
+    x = dq.position(3)
+    assert jnp.allclose(dq.signm(x).to_jax(), x.to_jax() / jnp.sqrt(0.75), atol=1e-6)
+
+    # the sign of a small eigenvalue is not
+    signs = jnp.diag(dq.signm(jnp.diag(jnp.array([1.0, 0.0, -1e-9]))).to_jax())
+    assert jnp.allclose(signs, jnp.array([1.0, 0.0, -1.0]))
+
+
+@pytest.mark.run(order=TEST_INSTANT)
 def test_trace(x):
     # check that no error is raised while tracing the function
     jax.jit(dq.trace).trace(x)
