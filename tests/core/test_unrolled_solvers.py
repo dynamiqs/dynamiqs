@@ -6,6 +6,7 @@ import optimistix as optx
 import pytest
 
 import dynamiqs as dq
+from dynamiqs import _utils
 from dynamiqs.integrators.core import unrolled_solvers
 from dynamiqs.integrators.core.unrolled_solvers import _UnrolledERK
 
@@ -70,7 +71,7 @@ def test_unrolled_matches_diffrax(monkeypatch, diffrax_reference, backend, odd):
     value_ref, steps_ref, jvp_ref, vjp_ref = diffrax_reference
     monkeypatch.setattr(jax, 'default_backend', lambda: backend)
     if odd:
-        monkeypatch.setattr(unrolled_solvers, '_MIN_SIZE_ODD_STAGES', 0)
+        monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 0)
     jax.clear_caches()
     value, steps = _solve()(1.3)
     jvp, vjp = _derivatives()
@@ -182,7 +183,7 @@ def test_odd_sized_stages_match(monkeypatch):
         return jax.vmap(jax.vmap(_solve()))(amplitudes)
 
     values, steps = run()
-    monkeypatch.setattr(unrolled_solvers, '_MIN_SIZE_ODD_STAGES', 0)
+    monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 0)
     values_odd, steps_odd = run()
     assert jnp.array_equal(steps_odd, steps)
     assert jnp.allclose(values_odd, values, rtol=1e-12)
@@ -194,7 +195,7 @@ def test_odd_sized_stages_count_the_batch(monkeypatch):
     # cover, is large: here a state of 64 elements alone stays below the size, a batch
     # of 2 x 2 under nested vmaps (as cartesian batching) reaches it
     monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
-    monkeypatch.setattr(unrolled_solvers, '_MIN_BATCH_SIZE_ODD_STAGES', 4 * 8 * 8)
+    monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 4 * 8 * 8)
 
     def odd_sized(fn, *args):
         jaxpr = str(jax.make_jaxpr(fn)(*args))
@@ -203,15 +204,48 @@ def test_odd_sized_stages_count_the_batch(monkeypatch):
     assert not odd_sized(_solve(), 1.3)
     amplitudes = jnp.array([[1.3, 0.4], [0.9, 1.1]])
     assert odd_sized(jax.vmap(jax.vmap(_solve())), amplitudes)
-    # a batch split across devices keeps its shape (flattened, it would no longer be
-    # split evenly)
+
+
+@pytest.mark.run(order=TEST_LONG)
+@pytest.mark.usefixtures('_double_precision')
+def test_odd_sized_tangents_match(monkeypatch):
+    # forward-mode solves write the tangents of small states out with an odd number of
+    # elements when a batch of them is large: forced here on 2 tangents of a state of
+    # 64 elements, the Jacobian is unchanged
+    monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
+
+    def run():
+        # the Jacobian, and whether its program writes arrays out with an odd size
+        jax.clear_caches()
+        solve = _solve(dq.gradient.Forward())
+        jacobian = jax.jit(jax.jacfwd(lambda x: solve(x[0] * x[1])[0]))
+        x = jnp.array([1.3, 1.0])
+        return jacobian(x), 'optimization_barrier' in jacobian.lower(x).as_text()
+
+    jacobian, odd = run()
+    monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 100)
+    jacobian_odd, odd_tangents = run()
+    assert not odd
+    assert odd_tangents
+    assert jnp.allclose(jacobian_odd, jacobian, rtol=1e-12)
+
+
+@pytest.mark.run(order=TEST_INSTANT)
+def test_odd_sized_keeps_sharded_batch(monkeypatch):
+    # a batch of small states is written out with an odd size only on one device:
+    # flattened, a batch split across devices would no longer be split evenly
+    monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 100)
     shd = jax.sharding
-    stage = jax.vmap(lambda x: unrolled_solvers._odd_sized(lambda x: (2 * x,), x))
     mesh = shd.AbstractMesh((2,), ('batch',), axis_types=(shd.AxisType.Auto,))
     sharding = shd.NamedSharding(mesh, shd.PartitionSpec('batch'))
-    assert odd_sized(stage, jax.ShapeDtypeStruct((4, 8, 8), jnp.complex64))
-    batch = jax.ShapeDtypeStruct((4, 8, 8), jnp.complex64, sharding=sharding)
-    assert not odd_sized(stage, batch)
+    stage = jax.vmap(lambda x: _utils.odd_sized(lambda x: (2 * x,), x))
+
+    def odd(**kwargs):
+        batch = jax.ShapeDtypeStruct((4, 8, 8), jnp.complex64, **kwargs)
+        return 'optimization_barrier' in str(jax.make_jaxpr(stage)(batch))
+
+    assert odd()
+    assert not odd(sharding=sharding)
 
 
 @pytest.mark.run(order=TEST_LONG)

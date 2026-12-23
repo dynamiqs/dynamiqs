@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import math
+from collections.abc import Callable
 from typing import Any, TypeGuard, get_args
 
 import equinox as eqx
+import jax
 import jax.numpy as jnp
 from jax import Array
 from jax.typing import DTypeLike
@@ -63,3 +66,71 @@ def check_compatible_dims(dims1: tuple[int, ...], dims2: tuple[int, ...]):
         raise ValueError(
             f'Qarrays have incompatible dimensions. Got {dims1} and {dims2}.'
         )
+
+
+# The size from which `odd_sized` pays, tuned on an A100: about the size from which XLA
+# unrolls GPU kernels there, the number of threads it runs at once (108
+# multiprocessors x 2048).
+MIN_SIZE_ODD = 2**18
+
+
+def flatten_odd(x: Array) -> Array:
+    # x flattened, with a trailing zero if it has an even number of elements
+    x = jnp.ravel(x)
+    return jnp.pad(x, (0, 1 - x.size % 2))
+
+
+def _devices(x: Array) -> int:
+    # the number of devices x is split across, as traced (the mesh of its sharding,
+    # without the axes a `shard_map` body is local to)
+    mesh = jax.typeof(x).sharding.mesh
+    return mesh.size // math.prod(mesh.shape[axis] for axis in mesh.manual_axes)
+
+
+def odd_sized(
+    fn: Callable, *xs: Array, odd_tangents: bool = False
+) -> tuple[Array, ...]:
+    # fn(*xs) for an elementwise fn of arrays of one shape that returns a tuple of
+    # arrays of that shape, with its outputs written out flattened to an odd number of
+    # elements. XLA unrolls an elementwise GPU kernel by gcd(number of elements, 4),
+    # and for complex arrays the unrolled kernels that evaluate a vector field reading
+    # its input at many offsets (the fused DIA Lindbladian) and combine it into the
+    # next stage input were 1.5-3x slower on an A100 (openxla/xla#50467). The barrier
+    # keeps XLA from slicing the outputs back to their shape before writing them.
+    # Under vmap, XLA's kernels cover the whole batch, so the whole batch is flattened.
+    # Arrays with fewer than `MIN_SIZE_ODD` elements, counting the whole batch, are
+    # fn(*xs), and so are arrays split across devices: flattened, they would no longer
+    # split evenly, and XLA would move data between the devices.
+    # The tangents are those of fn. With `odd_tangents`, for a linear fn, they are
+    # written out in the same way: `jax.jacfwd` evaluates all of them in one kernel.
+    # `custom_vmap` has no transpose rule, so this is for forward mode only.
+
+    @jax.custom_batching.custom_vmap
+    def odd(*xs: Array) -> tuple[Array, ...]:
+        if xs[0].size < MIN_SIZE_ODD or any(_devices(x) > 1 for x in xs):
+            return fn(*xs)
+        out = jax.lax.optimization_barrier(fn(*map(flatten_odd, xs)))
+        return tuple(x[: xs[0].size].reshape(xs[0].shape) for x in out)
+
+    @odd.def_vmap
+    def odd_vmap(
+        axis_size: int, in_batched: list[bool], *xs: Array
+    ) -> tuple[tuple[Array, ...], tuple[bool, ...]]:
+        xs = tuple(
+            x if batched else jnp.broadcast_to(x, (axis_size, *x.shape))
+            for x, batched in zip(xs, in_batched, strict=True)
+        )
+        out = odd(*xs)
+        return out, (True,) * len(out)
+
+    @jax.custom_jvp
+    def odd_jvp(*xs: Array) -> tuple[Array, ...]:
+        return odd(*xs)
+
+    @odd_jvp.defjvp
+    def _(primals: tuple, tangents: tuple) -> tuple:
+        if odd_tangents:
+            return odd_jvp(*primals), odd_jvp(*tangents)
+        return odd_jvp(*primals), jax.jvp(fn, primals, tangents)[1]
+
+    return odd_jvp(*xs)
