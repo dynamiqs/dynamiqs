@@ -10,6 +10,7 @@ from dynamiqs.method import LyapunovGMRES
 
 from ..order import TEST_INSTANT, TEST_LONG
 from ..systems import dense_thermal_cavity, dia_thermal_cavity
+from ..systems.steady_state_system import DrivenOCavity
 
 
 @pytest.mark.run(order=TEST_LONG)
@@ -102,6 +103,24 @@ def test_gradient_slow_mode():
 
 
 @pytest.mark.run(order=TEST_LONG)
+def test_gradient_unresolved_slow_mode():
+    # the bit-flip rate of this dissipative cat is too small for single precision, so
+    # round-off dominates the cotangent solution of an observable that flips
+    a = dq.destroy(20)
+    Ls = [a @ a - 4 * dq.eye(20), jnp.sqrt(1e-3) * a]
+
+    def loss(eps):
+        H = 1j * eps * (a - a.dag())
+        result = dq.steadystate(H, Ls, exp_ops=[a + a.dag()], method=LyapunovGMRES())
+        return result.expects[0].real, result.infos.converged
+
+    grad, converged = jax.grad(loss, has_aux=True)(0.0)
+
+    assert converged
+    assert jnp.isnan(grad)
+
+
+@pytest.mark.run(order=TEST_LONG)
 @pytest.mark.parametrize('jax_jac', [jax.grad, jax.jacfwd], ids=['rev', 'fwd'])
 def test_not_converged_gradient(jax_jac):
     # at p = 1 the steady state is the initial guess I/n, so only the derivative solve
@@ -148,6 +167,40 @@ def test_correctness_dark_state():
     assert converged
     assert jnp.allclose(value, -jnp.cos(1.0), atol=1e-4)
     assert jnp.allclose(grad, jnp.sin(1.0), rtol=1e-3)
+
+
+@pytest.mark.run(order=TEST_LONG)
+def test_correctness_exceptional_point():
+    # Hnh is not diagonalizable for eps = 1/4, and <sz> = -1 / (1 + 8 eps^2)
+    def loss(eps):
+        H, Ls = eps * dq.sigmax(), [dq.sigmam()]
+        result = dq.steadystate(H, Ls, exp_ops=[dq.sigmaz()], method=LyapunovGMRES())
+        return result.expects[0].real, result.infos.converged
+
+    (value, converged), grad = jax.value_and_grad(loss, has_aux=True)(0.25)
+
+    assert converged
+    assert jnp.allclose(value, -2 / 3, rtol=1e-3)
+    assert jnp.allclose(grad, 16 / 9, rtol=1e-3)
+
+
+@pytest.mark.run(order=TEST_LONG)
+def test_correctness_non_normal():
+    # the eigenvectors of Hnh have a condition number of 1e4
+    system = DrivenOCavity(n=16, eps=0.5, delta=0.0, kappa=1.0, layout=dq.dense)
+
+    def loss(params):
+        result = system.run(LyapunovGMRES(), params=params)
+        return system.loss_state(result.state), result
+
+    grads, result = jax.grad(loss, has_aux=True)(system.params_default)
+
+    assert result.infos.converged
+    expected = system.steady_state().to_jax()
+    assert jnp.allclose(result.state.to_jax(), expected, atol=1e-3)
+    allclose = partial(jnp.allclose, rtol=1e-3, atol=1e-4)
+    grads_match = jax.tree.map(allclose, grads, system.steady_grads_state())
+    assert all(jax.tree.leaves(grads_match))
 
 
 @pytest.mark.run(order=TEST_INSTANT)

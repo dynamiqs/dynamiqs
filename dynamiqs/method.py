@@ -1060,12 +1060,12 @@ class LyapunovGMRES(Method):
     GMRES is right-preconditioned by the inverse of the no-jump part
     $\mathcal{S}(X) = H_\mathrm{nh} X + X H_\mathrm{nh}^\dag$ of the Lindbladian, with
     $H_\mathrm{nh} = -iH - \frac12 \sum_k L_k^\dag L_k$. This Lyapunov equation is
-    solved in the eigenbasis of $H_\mathrm{nh}$, diagonalized once, so each
-    application of the preconditioner costs a few $n\times n$ matrix products. In the
-    preconditioner, every eigenvalue of $H_\mathrm{nh}$ is given a decay rate of at
-    least $0.1\,\|\sum_k L_k^\dag L_k\|_F / n$, so that it remains invertible when
-    $H_\mathrm{nh}$ has a dark state, as the vacuum for $H\propto a^\dag a$ and
-    $L\propto a$.
+    solved approximately with the squared Smith method, so each application of the
+    preconditioner costs about 10 to 50 $n\times n$ matrix products, the most for fast
+    oscillations compared to the decay rates. In the preconditioner, the decay rate
+    $0.1\,\|\sum_k L_k^\dag L_k\|_F / n$ is added to $H_\mathrm{nh}$, so that it remains
+    invertible when $H_\mathrm{nh}$ has a dark state, as the vacuum for
+    $H\propto a^\dag a$ and $L\propto a$.
 
     The method stops when
     $$
@@ -1092,7 +1092,8 @@ class LyapunovGMRES(Method):
         cotangent linear systems are solved with the same preconditioned GMRES. Their
         solution $x$ can be much larger than their right-hand side $b$, so their
         tolerance is relative to the larger of the two. The gradient is NaN if one of
-        them does not converge.
+        them does not converge, or if a mode is too slow to be resolved with the
+        numerical precision used.
     """
 
     atol: float = 0.0
