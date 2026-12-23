@@ -325,21 +325,12 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
                 # integrated, so the window is kept short. A solve that starts in these
                 # last ULP must not end before t0.
                 window = t1_value - 8 * jnp.finfo(dtype).eps * jnp.abs(t1_value)
-                at_end = lambda end: (
-                    (jump_ts >= jnp.minimum(window, eqxi.prevbefore(end)))
-                    & (jump_ts <= end)
-                    & (jump_ts > start)
-                )
-                # Another jump can lie just before the new end: move it again. Before
-                # the window, only a jump at most one ULP away counts: with short bins,
-                # the end would otherwise move back to t0.
-                end = jax.lax.while_loop(
-                    lambda end: jnp.any(at_end(end)),
-                    lambda end: jnp.min(
-                        jnp.where(at_end(end), eqxi.prevbefore(jump_ts), end)
-                    ),
-                    t1_value,
-                )
+                end = t1_value
+                # a second pass, for a jump at most one ULP before the new end
+                for _ in range(2):
+                    first = jnp.minimum(window, eqxi.prevbefore(end))
+                    at_end = (jump_ts >= first) & (jump_ts <= end) & (jump_ts > start)
+                    end = jnp.min(jnp.where(at_end, eqxi.prevbefore(jump_ts), end))
                 t1 = t1 + jax.lax.stop_gradient(end - t1)
                 is_sub = lambda x: isinstance(x, dx.SubSaveAt)
                 saveat = eqx.tree_at(
