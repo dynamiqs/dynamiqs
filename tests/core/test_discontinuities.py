@@ -129,6 +129,18 @@ def test_discontinuity_at_last_save_time(ulps, jump_trajectories):
 
 
 @pytest.mark.run(order=TEST_SHORT)
+def test_discontinuity_with_integer_save_times():
+    H = dq.pwc(jnp.array([0.0, 1.0, 3.0]), jnp.array([1.6, -1.1]), dq.sigmax())
+    tsave = jnp.arange(4)
+
+    result = solve(H, tsave)
+
+    theta = jnp.where(tsave < 1, 1.6 * tsave, 1.6 - 1.1 * (tsave - 1))
+    expected = jnp.stack([jnp.cos(theta), -1j * jnp.sin(theta)], axis=-1)[..., None]
+    assert jnp.allclose(result.states.to_jax(), expected, atol=1e-5)
+
+
+@pytest.mark.run(order=TEST_SHORT)
 def test_gradient_wrt_last_save_time_at_discontinuity():
     # The drive ends at 3, the last save time T, so the solve ends one ULP before T.
     # The derivative with respect to T must still be that of the state at T.

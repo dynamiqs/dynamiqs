@@ -261,6 +261,8 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
             # and that test.
             if not self.fixed_step and self.discontinuity_ts.size > 0:
                 jump_ts = self.discontinuity_ts
+                # `prevbefore` needs a float, and the save times can be integers
+                t1 = jnp.asarray(t1, jnp.result_type(t1, float))
                 t1_value = jax.lax.stop_gradient(t1)
                 at_end = (jump_ts >= eqxi.prevbefore(t1_value)) & (jump_ts <= t1_value)
                 # a solve that starts in the last ULP would otherwise end before t0
