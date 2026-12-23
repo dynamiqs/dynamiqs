@@ -9,9 +9,11 @@ from typing import cast
 
 import diffrax as dx
 import equinox as eqx
+import equinox.internal as eqxi
 import jax
 import jax.numpy as jnp
 import jax.tree_util as jtu
+from diffrax._custom_types import Args, RealScalarLike, Y
 from jax import Array
 from jaxtyping import PyTree, Scalar
 
@@ -152,8 +154,49 @@ def _saveat(ts: Array, save: Callable, y0: PyTree) -> tuple[dx.SaveAt, Callable]
     return dx.SaveAt(subs=[subsaveat_a, subsaveat_b]), restore
 
 
+class _PIDController(dx.PIDController):
+    # Diffrax's controller never shrinks the step after an accepted step. When
+    # stability limits the step (a large Hilbert space, a strong dissipation), the
+    # error then grows from step to step until a step is rejected, again and again.
+    # This controller also shrinks the step after an accepted step whose error is
+    # about to reach the tolerance. The factor has the formula of Diffrax's I
+    # controller, `safety * error**(-1 / order)`, which is then between `safety` and
+    # 1. The shrunk step is not clipped to `dtmin`, which dynamiqs does not set.
+    # It reads Diffrax's controller state, whose first entry is one over the scaled
+    # error of the last accepted step: `test_step_after_accepted_step` fails if a
+    # Diffrax release changes it.
+
+    def adapt_step_size(
+        self,
+        t0: RealScalarLike,
+        t1: RealScalarLike,
+        y0: Y,
+        y1_candidate: Y,
+        args: Args,
+        y_error: Y | None,
+        error_order: RealScalarLike,
+        controller_state: tuple,
+    ) -> tuple:
+        keep_step, next_t0, next_t1, made_jump, state, result = super().adapt_step_size(
+            t0, t1, y0, y1_candidate, args, y_error, error_order, controller_state
+        )
+        # one over the scaled error of this step, if it is accepted (Diffrax stores 1
+        # for a zero error: no shrink), and of the last accepted step before it
+        inv_error, prev_inv_error = state[0], controller_state[0]
+        order = error_order if self.error_order is None else self.error_order
+        # if the last two accepted steps have the same size and the error keeps
+        # growing at the same rate, the next step of that size has an error of
+        # error**2 / prev_error: shrink the step if it reaches 1
+        shrink = keep_step & (inv_error > 1) & (inv_error**2 <= prev_inv_error)
+        factor = jnp.minimum(self.safety * inv_error ** (1 / order), 1.0)
+        factor = jax.lax.stop_gradient(factor).astype(jnp.result_type(next_t1))
+        shrunk_t1 = next_t0 + (next_t1 - next_t0) * factor
+        next_t1 = jnp.where(shrink, shrunk_t1, next_t1)
+        return keep_step, next_t0, next_t1, made_jump, state, result
+
+
 def pid_controller(method: _DEAdaptiveStep) -> dx.PIDController:
-    return dx.PIDController(
+    return _PIDController(
         rtol=method.rtol,
         atol=method.atol,
         safety=method.safety_factor,
@@ -246,6 +289,37 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
                 )
                 stepsize_controller = eqx.tree_at(
                     get_dtmax, stepsize_controller, dtmax, is_leaf=lambda x: x is None
+                )
+
+            # === end the solve just before a jump at t1
+            # For a jump at t1 or one ULP before, Diffrax stops without saving at t1
+            # and the state saved there stays `inf` (diffrax issue #791). So the solve
+            # ends one ULP before such a jump, and the later save times move onto this
+            # end. This also avoids the steps Diffrax rejects before such a jump (74
+            # steps against 16 on a two-bin pwc ending at the last save time).
+            # To remove once Diffrax fixes both: the strict xfail
+            # `test_diffrax_saves_at_jump_at_t1` then fails. Raise the `diffrax` lower
+            # bound, then remove this block, its counterpart in `event_integrator.py`
+            # and that test.
+            if not self.fixed_step and self.discontinuity_ts.size > 0:
+                jump_ts = self.discontinuity_ts
+                # `prevbefore` needs a float, and the save times can be integers
+                t1 = jnp.asarray(t1, jnp.result_type(t1, float))
+                t1_value = jax.lax.stop_gradient(t1)
+                at_end = (jump_ts >= eqxi.prevbefore(t1_value)) & (jump_ts <= t1_value)
+                # a solve that starts in the last ULP would otherwise end before t0
+                at_end = at_end & (jump_ts > t0)
+                end = jnp.min(jnp.where(at_end, eqxi.prevbefore(jump_ts), t1_value))
+                t1 = t1 + jax.lax.stop_gradient(end - t1)
+                is_sub = lambda x: isinstance(x, dx.SubSaveAt)
+                saveat = eqx.tree_at(
+                    lambda s: [
+                        sub.ts
+                        for sub in jtu.tree_leaves(s.subs, is_leaf=is_sub)
+                        if sub.ts is not None
+                    ],
+                    saveat,
+                    replace_fn=lambda ts: jnp.minimum(ts, t1),
                 )
 
             # === jit the vector field: Diffrax and the unrolled solvers evaluate it
