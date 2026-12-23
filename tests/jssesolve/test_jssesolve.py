@@ -7,7 +7,7 @@ import pytest
 import dynamiqs as dq
 from dynamiqs.method import EulerJump, Event, Rouchon2
 
-from ..order import TEST_INSTANT, TEST_LONG
+from ..order import TEST_INSTANT, TEST_LONG, TEST_SHORT
 from ..stochastic_tester import StochasticTester, trajectory_norms
 from ..systems import (
     backaction_qubit,
@@ -104,3 +104,25 @@ def test_event_final_state_normalized():
         H, [a], psi0, tsave, keys=keys, method=_event(False), save_states=False
     )
     assert jnp.allclose(res.final_state.norm(), 1.0, atol=1e-5)
+
+
+@pytest.mark.run(order=TEST_SHORT)
+def test_event_integer_save_times():
+    a = dq.destroy(4)
+    keys = jax.random.split(jax.random.key(0), 2)
+    method = dq.method.Event(dtmax=0.1)
+    solve = lambda tsave: dq.jssesolve(
+        a + a.dag(),
+        [a],
+        dq.fock(4, 1),
+        tsave,
+        keys,
+        method=method,
+        save_extra=lambda t, y: t,  # noqa: ARG005
+    )
+
+    result = solve(jnp.arange(3))
+
+    expected = solve(jnp.arange(3.0))
+    assert jnp.allclose(result.states.to_jax(), expected.states.to_jax())
+    assert jnp.allclose(result.extra, expected.extra)

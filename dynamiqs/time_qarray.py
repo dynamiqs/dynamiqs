@@ -336,7 +336,7 @@ class TimeQArray(eqx.Module):
             times += [self.tstart]
         if self.tend is not None:
             times += [self.tend]
-        return jnp.array(times) if len(times) > 0 else jnp.empty(0)
+        return jnp.array(times, dtype=float) if len(times) > 0 else jnp.empty(0)
 
     def clip(self, tstart: float | None, tend: float | None) -> TimeQArray:
         r"""Set the start and/or end time beyond which the returned qarray is null.
