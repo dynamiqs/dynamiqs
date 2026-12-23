@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 
 import equinox as eqx
 import jax
@@ -16,6 +17,10 @@ from ...utils.general import expect, lindbladian
 from .abstract_integrator import BaseIntegrator
 from .gmres import gmres
 from .interfaces import MEInterface, SolveInterface
+
+# truncation of the preconditioner: a rough inverse costs hardly any more GMRES steps
+_SMITH_TOLERANCE = 0.3
+_SMITH_MAX_SQUARINGS = 24
 
 
 class GMRESInfos(eqx.Module):
@@ -56,7 +61,7 @@ class SteadyStateGMRESIntegrator(BaseIntegrator, MEInterface, SolveInterface):
         Ls = [L / jnp.sqrt(frequency) for L in Ls]
         tol = (self.method.atol + self.method.rtol * norm) / frequency
         tol = jax.lax.stop_gradient(tol)
-        M = self._preconditioner(H, Ls, I)
+        M, MT = self._preconditioner(H, Ls, I)
 
         # L - |I><I| is invertible for a unique steady state, unlike L, and
         # (L - |I><I|)(rho) = -I at the unit-trace steady state
@@ -65,54 +70,41 @@ class SteadyStateGMRESIntegrator(BaseIntegrator, MEInterface, SolveInterface):
             Lrho = lindbladian(H, Ls, rho).to_jax().reshape(-1)
             return Lrho - (I @ x) * I
 
-        def solve(A, b, M, x0, *, derivative):  # noqa: ANN001, ANN202
-            # GMRES has an absolute breakdown threshold, so it solves for a b of order
-            # one; a zero b, e.g. a cotangent without sensitivity, gives x = 0
-            scale = jnp.abs(b).max()
-            is_zero = scale == 0
-            scale = jnp.where(is_zero, 1, scale)
-            b = jnp.where(is_zero, I, b / scale)
-            b_norm = jnp.linalg.norm(b)
-
-            def stop(x: Array) -> Array:
-                # the tolerance scales with b, and for a derivative also with x:
-                # slow modes make x much larger than b, and round-off keeps the
-                # residual above a fraction of x
-                x_norm = jnp.linalg.norm(x) if derivative else 0.0
-                threshold = tol * jnp.maximum(b_norm, x_norm) / jnp.linalg.norm(I)
-                return jnp.linalg.norm(A(x) - b) <= threshold
-
-            x, niter, converged = gmres(
-                A,
-                M,
-                b,
-                x0 / scale,
-                stop,
-                self.method.krylov_size,
-                self.method.recycling,
-                self.method.max_iter,
-            )
-            return jnp.where(is_zero, 0, scale * x), (niter, converged | is_zero)
-
-        def derivative_solve(A, b, M):  # noqa: ANN001, ANN202
-            # an unconverged derivative has no flag to report it, hence the NaN
-            x, (_, converged) = solve(A, b, M, jnp.zeros_like(b), derivative=True)
-            return jnp.where(converged, x, jnp.nan)
-
-        def forward_solve(A, b):  # noqa: ANN001, ANN202
-            return derivative_solve(A, b, M)
-
-        def transpose_solve(AT, b):  # noqa: ANN001, ANN202
-            MT = jax.linear_transpose(M, b)
-            return derivative_solve(AT, b, lambda x: MT(x)[0])
+        run_gmres = partial(
+            gmres,
+            krylov_size=self.method.krylov_size,
+            recycling=self.method.recycling,
+            max_iter=self.method.max_iter,
+        )
 
         def root_solve(_, x0):  # noqa: ANN001, ANN202
-            x, (niter, converged) = solve(A, -I, M, x0, derivative=False)
+            stop = lambda x: jnp.linalg.norm(A(x) + I) <= tol
+            x, niter, converged = run_gmres(A, M, -I, x0, stop)
             # jax 0.10 cannot differentiate `custom_root` with a non-float aux
             return x, jnp.array([niter, converged], jnp.float32)
 
+        def derivative_solve(M, A, b):  # noqa: ANN001, ANN202
+            # GMRES has an absolute breakdown threshold, so normalize b
+            scale = jnp.abs(b).max()
+            b = b / jnp.where(scale == 0, 1, scale)
+            b_norm = jnp.linalg.norm(b)
+
+            def stop(x: Array) -> Array:
+                # slow modes make x much larger than b, and round-off keeps the residual
+                # above a fraction of x, so the tolerance is relative to the largest; a
+                # residual close to b means that round-off dominates x
+                rtol = tol / jnp.sqrt(n)
+                threshold = rtol * jnp.maximum(b_norm, jnp.linalg.norm(x))
+                threshold = jnp.minimum(threshold, 1e-2 * b_norm)
+                return jnp.linalg.norm(A(x) - b) <= threshold
+
+            x, _, converged = run_gmres(A, M, b, jnp.zeros_like(b), stop)
+            # an unconverged derivative has no flag to report it, hence the NaN
+            return jnp.where(converged, scale * x, jnp.nan)
+
         def tangent_solve(A, b):  # noqa: ANN001, ANN202
-            return jax.lax.custom_linear_solve(A, b, forward_solve, transpose_solve)
+            solve, transpose_solve = (partial(derivative_solve, P) for P in (M, MT))
+            return jax.lax.custom_linear_solve(A, b, solve, transpose_solve)
 
         # implicit differentiation, with GMRES solves of A and A^T for the gradient
         x, (niter, converged) = jax.lax.custom_root(
@@ -133,32 +125,57 @@ class SteadyStateGMRESIntegrator(BaseIntegrator, MEInterface, SolveInterface):
 
     def _preconditioner(
         self, H: QArray, Ls: list[QArray], I: Array
-    ) -> Callable[[Array], Array]:
-        # M ~ (L - |I><I|)^-1 from the no-jump part S(X) = Hnh X + X Hnh^† of
-        # L(X) = S(X) + sum_k L_k X L_k^†, with S^-1 in the eigenbasis of Hnh and
-        # Sherman-Morrison for |I><I|
+    ) -> tuple[Callable[[Array], Array], Callable[[Array], Array]]:
+        # M ~ (L - |I><I|)^-1 and its transpose, from the no-jump part
+        # S(X) = F X + X F^† of L(X) = S(X) + sum_k L_k X L_k^†
         n = H.shape[-1]
         LdL = sum([(L.dag() @ L).to_jax() for L in Ls])
         Hnh = -1j * H.to_jax() - 0.5 * LdL
         # M changes the convergence of GMRES, not its solution
         LdL, Hnh = jax.lax.stop_gradient((LdL, Hnh))
-        e, W = jnp.linalg.eig(Hnh)
-        # a dark state of Hnh has a purely imaginary eigenvalue, for which S is
-        # singular: give every eigenvalue a minimal decay rate
+        # S is singular if Hnh has a dark state, so add a small decay rate
         min_rate = 0.1 * jnp.linalg.norm(LdL) / n
-        e = jnp.minimum(e.real, -min_rate) + 1j * e.imag
-        Winv = jnp.linalg.inv(W)
-        e_sum = e[:, None] + e[None, :].conj()
+        Id = jnp.eye(n, dtype=Hnh.dtype)
+        F = Hnh - min_rate * Id
 
-        def Sinv(x: Array) -> Array:
-            Y = Winv @ x.reshape(n, n) @ Winv.conj().mT
-            return (W @ (Y / e_sum) @ W.conj().mT).reshape(-1)
+        # S^-1(X) = -2p sum_j E^j R X R^† E^†j, with R = (F - p)^-1 and E = (F + p) R,
+        # summed by squaring E (squared Smith method). F + F^† <= -2 min_rate, so E is a
+        # contraction for any p > 0, even for a non-normal Hnh, e.g. for a driven lossy
+        # cavity, for which an eigendecomposition is ill-conditioned.
+        #
+        # The best p is |F| for fast oscillations and sqrt(min_rate |F|) for pure decay,
+        # hence a value in between, with |F| <= n / 2 + min_rate in the time unit where
+        # |L| = n.
+        p = jnp.cbrt(min_rate * (0.5 * n + min_rate) ** 2)
+        R = jnp.linalg.inv(F - p * Id)
 
-        Sinv_I = Sinv(I)
+        # Es[j] = E^(2^j) for j < m, for a relative error |E^(2^m)|^2 on the sum
+        def cond_fun(carry):  # noqa: ANN001, ANN202
+            m, E, _ = carry
+            is_inaccurate = jnp.linalg.norm(E) ** 2 > _SMITH_TOLERANCE
+            return (m < _SMITH_MAX_SQUARINGS) & is_inaccurate
 
-        # S^-1(I) < 0 for a stable Hnh, so the denominator is > 1
-        def M(x: Array) -> Array:
-            Sinv_x = Sinv(x)
-            return Sinv_x + (I @ Sinv_x) / (1 - I @ Sinv_I) * Sinv_I
+        def body_fun(carry):  # noqa: ANN001, ANN202
+            m, E, Es = carry
+            return m + 1, E @ E, Es.at[m].set(E)
 
-        return M
+        Es = jnp.zeros((_SMITH_MAX_SQUARINGS, n, n), F.dtype)
+        m, _, Es = jax.lax.while_loop(cond_fun, body_fun, (0, (F + p * Id) @ R, Es))
+
+        def Sinv(R: Array, Es: Array, x: Array) -> Array:
+            X = -2 * p * R @ x.reshape(n, n) @ R.conj().mT
+            add_powers = lambda j, X: X + Es[j] @ X @ Es[j].conj().mT
+            return jax.lax.fori_loop(0, m, add_powers, X).reshape(-1)
+
+        # Sherman-Morrison for |I><I|, with a denominator > 1 as S^-1(I) < 0
+        def deflate(Sinv: Callable[[Array], Array]) -> Callable[[Array], Array]:
+            u = Sinv(I) / (1 - I @ Sinv(I))
+
+            def M(x: Array) -> Array:
+                y = Sinv(x)
+                return y + (I @ y) * u
+
+            return M
+
+        # S^T has the form of S with F^T
+        return deflate(partial(Sinv, R, Es)), deflate(partial(Sinv, R.mT, Es.mT))
