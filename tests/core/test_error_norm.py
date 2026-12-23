@@ -1,4 +1,5 @@
 import diffrax as dx
+import jax
 import jax.numpy as jnp
 import pytest
 
@@ -7,7 +8,10 @@ from dynamiqs.method import Kvaerno5
 
 from ..order import TEST_SHORT
 
+# from JAX 0.12.1, `(inf + 0j) / real` is `inf + 0j` instead of `inf + nanj`, so the bug
+# does not occur
 diffrax_nan_step = pytest.mark.xfail(
+    jax.__version_info__ < (0, 12, 1),
     reason='diffrax#774: a failed implicit step with a complex `y` gives a NaN step '
     'size; an XPASS means the installed Diffrax fixed it (e.g. diffrax#775): raise '
     'the `diffrax` lower bound to that release, then remove `error_norm`',
@@ -35,7 +39,7 @@ def test_complex_failed_step_is_rejected(controller):
         0.0,
         1.0,
         1.0,
-        # two entries: Diffrax's norm of a single entry is `abs`, which from JAX 0.12
+        # two entries: Diffrax's norm of a single entry is `abs`, which on JAX 0.12.0
         # gives `inf` for `inf + nanj` and so hides the bug
         jnp.array([1.0 + 0j, 1.0 + 0j]),
         stepsize_controller=controller,
