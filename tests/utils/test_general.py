@@ -67,6 +67,15 @@ def test_signm(x):
 
 
 @pytest.mark.run(order=TEST_INSTANT)
+def test_signm_batching():
+    # Pauli products are Hermitian and unitary, hence their own operator sign
+    paulis = dq.stack([dq.sigmaz() & dq.sigmaz(), dq.sigmax() & dq.sigmax()])
+    sign = dq.signm(paulis)
+    assert sign.dims == (2, 2)
+    assert jnp.allclose(sign.to_jax(), paulis.to_jax(), atol=1e-6)
+
+
+@pytest.mark.run(order=TEST_INSTANT)
 def test_trace(x):
     # check that no error is raised while tracing the function
     jax.jit(dq.trace).trace(x)
