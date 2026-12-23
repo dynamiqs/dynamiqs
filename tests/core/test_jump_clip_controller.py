@@ -12,7 +12,7 @@ from dynamiqs.integrators.core.jump_clip_controller import (
     private_search_available,
 )
 
-from ..order import TEST_INSTANT, TEST_LONG
+from ..order import TEST_INSTANT, TEST_LONG, TEST_SHORT
 
 
 @pytest.mark.run(order=TEST_INSTANT)
@@ -75,6 +75,76 @@ def test_diffrax_search_is_loop_free():
     ts = jnp.linspace(0.0, 1.0, 10)
     search = jax.jit(lambda t: dx_clip._find_idx_with_hint(t, ts, 0))
     assert 'stablehlo.while' not in search.lower(0.5).as_text()
+
+
+diffrax_sliver_step = pytest.mark.xfail(
+    reason='diffrax#810: a step ends a few rounding errors before a jump time, and '
+    'the next step is a sliver; an XPASS means the installed Diffrax fixed it: '
+    'see the docstring of `jump_clip_controller.py` for what to remove',
+    raises=AssertionError,
+    strict=True,
+)
+
+
+@pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.parametrize(
+    'controller',
+    [
+        pytest.param(dx.ClipStepSizeController, marks=diffrax_sliver_step),
+        JumpClipController,
+    ],
+    ids=['diffrax', 'dynamiqs'],
+)
+def test_no_sliver_step_before_jump(controller):
+    # y' = -y with 23 equally spaced jump times and a step that cannot grow: every
+    # step is one whole interval between two jump times. After a sliver step the step
+    # stays a sliver, and the solve stops at `max_steps`.
+    edges = jnp.linspace(0.0, 1.0, 25)
+    stepsize_controller = controller(
+        dx.PIDController(rtol=1e-3, atol=1e-3, factormax=1.0), jump_ts=edges[1:-1]
+    )
+    sol = dx.diffeqsolve(
+        dx.ODETerm(lambda t, y, args: -y),  # noqa: ARG005
+        dx.Tsit5(),
+        0.0,
+        1.0,
+        1 / 24,
+        jnp.array(1.0),
+        stepsize_controller=stepsize_controller,
+        max_steps=100,
+        throw=False,
+    )
+    assert sol.stats['num_steps'] == 24
+
+
+@pytest.mark.run(order=TEST_INSTANT)
+@pytest.mark.parametrize(
+    ('start', 'stop', 'error', 'accepted'),
+    [(1000, 0, 1.03, False), (12, 8, 0.0, True)],
+    ids=['rejected', 'tiny'],
+)
+def test_step_before_jump_is_not_stretched(start, stop, error, accepted):
+    # The step from `start` to `stop` (in ULP before the jump) leads to a proposed step
+    # that ends a few ULP short of the jump. Stretching it onto the jump would undo the
+    # rejection, or double the tiny step. `safety=1.0` keeps the retry of the rejected
+    # step close to the rejected end.
+    jump = jnp.float32(1000.5)
+    end = jnp.nextafter(jump, 0.0)
+    ulp = jump - end
+    t0, t1 = end - start * ulp, end - stop * ulp
+    controller = JumpClipController(
+        dx.PIDController(rtol=0.0, atol=1.0, safety=1.0, factormax=1.0),
+        jump_ts=jump[None],
+    )
+    y = jnp.float32(0.0)
+    _, state = controller.init(None, t0, jump + 1, y, t1 - t0, None, None, 5)
+
+    keep_step, _, next_t1, *_ = controller.adapt_step_size(
+        t0, t1, y, y, None, jnp.float32(error), 5, state
+    )
+
+    assert keep_step == accepted
+    assert next_t1 < end
 
 
 diffrax_tangent_blowup = pytest.mark.xfail(

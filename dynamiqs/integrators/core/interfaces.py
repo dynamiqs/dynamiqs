@@ -10,6 +10,7 @@ from ..._utils import concatenate_sort
 from ...options import Options
 from ...qarrays.qarray import QArray
 from ...time_qarray import TimeQArray
+from .._utils import isconstant
 
 
 class OptionsInterface(eqx.Module):
@@ -22,6 +23,11 @@ class AbstractTimeInterface(eqx.Module):
     def discontinuity_ts(self) -> Array:
         pass
 
+    @property
+    def constant(self) -> bool:
+        # whether all operators are constant and not clipped in time
+        return False
+
 
 class SEInterface(AbstractTimeInterface):
     """Interface for the Schrödinger equation."""
@@ -31,6 +37,10 @@ class SEInterface(AbstractTimeInterface):
     @property
     def discontinuity_ts(self) -> Array:
         return self.H.discontinuity_ts
+
+    @property
+    def constant(self) -> bool:
+        return isconstant(self.H)
 
 
 class MEInterface(AbstractTimeInterface):
@@ -46,6 +56,10 @@ class MEInterface(AbstractTimeInterface):
     def discontinuity_ts(self) -> Array:
         ts = [x.discontinuity_ts for x in [self.H, *self.Ls]]
         return concatenate_sort(*ts)
+
+    @property
+    def constant(self) -> bool:
+        return isconstant(self.H, *self.Ls)
 
 
 class JSSEInterface(MEInterface):
@@ -80,6 +94,10 @@ class SMEInterface(AbstractTimeInterface):
     def discontinuity_ts(self) -> Array:
         ts = [x.discontinuity_ts for x in [self.H, *self.Ls]]
         return concatenate_sort(*ts)
+
+    @property
+    def constant(self) -> bool:
+        return isconstant(self.H, *self.Ls)
 
 
 class JSMEInterface(SMEInterface):

@@ -360,6 +360,25 @@ def test_entropy_relative(a, b, x, y):
     assert qt_ket_dm == pytest.approx(dq_ket_dm, rel=1e-5, abs=1e-5)
     assert qt_dm_ket == pytest.approx(dq_dm_ket, rel=1e-5, abs=1e-5)
 
+    # --- sigma with a null eigenvalue, inside and outside the support of rho
+    rho = jnp.diag(jnp.array([0.5, 0.5, 0.0, 0.0, 0.0]))
+    sigma = jnp.diag(jnp.array([0.25, 0.75, 0.0, 0.0, 0.0]))
+    expected = (0.5 * jnp.log(2.0) + 0.5 * jnp.log(2.0 / 3.0)).item()
+    dq_val = dq.entropy_relative(rho, sigma).item()
+    assert dq_val == pytest.approx(expected, rel=1e-5, abs=1e-5)
+    assert dq.entropy_relative(rho, dq.fock_dm(5, 0)) == jnp.inf
+
+    # same states in a rotated basis, where the null eigenvalues are rounding errors
+    U = jnp.linalg.qr(dq.random.complex(jax.random.PRNGKey(0), (5, 5)))[0]
+    dq_val = dq.entropy_relative(U @ rho @ U.mT.conj(), U @ sigma @ U.mT.conj()).item()
+    assert dq_val == pytest.approx(expected, rel=1e-5, abs=1e-5)
+
+    # the gradient is finite on the null eigenvalue
+    f = lambda w: dq.entropy_relative(
+        jnp.diag(jnp.array([0.4, 0.6, 0.0])), jnp.diag(jnp.stack([w, 1 - w, 0.0]))
+    )
+    assert jax.grad(f)(0.25).item() == pytest.approx(-0.4 / 0.25 + 0.6 / 0.75, rel=1e-5)
+
     # === check batching
     b1, b2 = 3, 5
 

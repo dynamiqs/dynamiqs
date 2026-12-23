@@ -9,9 +9,11 @@ from typing import cast
 
 import diffrax as dx
 import equinox as eqx
+import equinox.internal as eqxi
 import jax
 import jax.numpy as jnp
 import jax.tree_util as jtu
+from diffrax._custom_types import Args, RealScalarLike, Y
 from jax import Array
 from jaxtyping import PyTree, Scalar
 
@@ -25,6 +27,7 @@ from ...method import (
     Kvaerno3,
     Kvaerno5,
     Method,
+    TimeEvolution,
     Tsit5,
     _DEAdaptiveStep,
     _DEFixedStep,
@@ -34,8 +37,8 @@ from ...progress_meter import AbstractProgressMeter
 from ...progress_meter import to_diffrax as progress_meter_to_diffrax
 from ...qarrays.dense_dataarray import DenseDataArray
 from ...qarrays.sparsedia_dataarray import SparseDIADataArray
-from ...result import MESolveResult, Result, SolveSaved
-from ...utils.general import lindbladian_sparsedia_terms
+from ...result import MESolveResult, Result, SolveSaved, SteadyStateResult
+from ...utils.general import expect, lindbladian_sparsedia_terms
 from ...utils.vectorization import slindbladian, unvectorize, vectorize
 from .abstract_integrator import BaseIntegrator
 from .error_norm import error_norm
@@ -151,8 +154,61 @@ def _saveat(ts: Array, save: Callable, y0: PyTree) -> tuple[dx.SaveAt, Callable]
     return dx.SaveAt(subs=[subsaveat_a, subsaveat_b]), restore
 
 
+class _PIDController(dx.PIDController):
+    # Two changes to Diffrax's controller.
+    #
+    # Diffrax's controller never shrinks the step after an accepted step. When
+    # stability limits the step (a large Hilbert space, a strong dissipation), the
+    # error then grows from step to step until a step is rejected, again and again.
+    # This controller also shrinks the step after an accepted step whose error is
+    # about to reach the tolerance. The factor has the formula of Diffrax's I
+    # controller, `safety * error**(-1 / order)`, which is then between `safety` and
+    # 1. The shrunk step is not clipped to `dtmin`, which dynamiqs does not set.
+    # It reads Diffrax's controller state, whose first entry is one over the scaled
+    # error of the last accepted step: `test_step_after_accepted_step` fails if a
+    # Diffrax release changes it.
+    #
+    # It also retries a rejected step with an earlier end. When the step is only a
+    # few ULP of the time (a short, strong `dq.pwc` bin late in a float32 time axis),
+    # Diffrax's factor times its length can round back to the same end, and the same
+    # step is then rejected until `max_steps`.
+
+    def adapt_step_size(
+        self,
+        t0: RealScalarLike,
+        t1: RealScalarLike,
+        y0: Y,
+        y1_candidate: Y,
+        args: Args,
+        y_error: Y | None,
+        error_order: RealScalarLike,
+        controller_state: tuple,
+    ) -> tuple:
+        keep_step, next_t0, next_t1, made_jump, state, result = super().adapt_step_size(
+            t0, t1, y0, y1_candidate, args, y_error, error_order, controller_state
+        )
+        # one over the scaled error of this step, if it is accepted (Diffrax stores 1
+        # for a zero error: no shrink), and of the last accepted step before it
+        inv_error, prev_inv_error = state[0], controller_state[0]
+        order = error_order if self.error_order is None else self.error_order
+        # if the last two accepted steps have the same size and the error keeps
+        # growing at the same rate, the next step of that size has an error of
+        # error**2 / prev_error: shrink the step if it reaches 1
+        shrink = keep_step & (inv_error > 1) & (inv_error**2 <= prev_inv_error)
+        factor = jnp.minimum(self.safety * inv_error ** (1 / order), 1.0)
+        factor = jax.lax.stop_gradient(factor).astype(jnp.result_type(next_t1))
+        shrunk_t1 = next_t0 + (next_t1 - next_t0) * factor
+        next_t1 = jnp.where(shrink, shrunk_t1, next_t1)
+        # at least one ULP shorter than the rejected step, but not empty: an empty
+        # step has no error and can't grow again
+        retry_t1 = jnp.minimum(next_t1, eqxi.prevbefore(t1))
+        retry_t1 = jnp.maximum(retry_t1, eqxi.nextafter(next_t0))
+        next_t1 = jnp.where(keep_step, next_t1, retry_t1)
+        return keep_step, next_t0, next_t1, made_jump, state, result
+
+
 def pid_controller(method: _DEAdaptiveStep) -> dx.PIDController:
-    return dx.PIDController(
+    return _PIDController(
         rtol=method.rtol,
         atol=method.atol,
         safety=method.safety_factor,
@@ -227,6 +283,7 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
         saveat: dx.SaveAt,
         event: dx.Event | None = None,
         dtmax: float | None = None,
+        throw: bool = True,
     ) -> dx.Solution:
         with warnings.catch_warnings():
             # TODO: remove once complex support is stabilized in diffrax
@@ -244,6 +301,37 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
                 )
                 stepsize_controller = eqx.tree_at(
                     get_dtmax, stepsize_controller, dtmax, is_leaf=lambda x: x is None
+                )
+
+            # === end the solve just before a jump at t1
+            # For a jump at t1 or one ULP before, Diffrax stops without saving at t1
+            # and the state saved there stays `inf` (diffrax issue #791). So the solve
+            # ends one ULP before such a jump, and the later save times move onto this
+            # end. This also avoids the steps Diffrax rejects before such a jump (74
+            # steps against 16 on a two-bin pwc ending at the last save time).
+            # To remove once Diffrax fixes both: the strict xfail
+            # `test_diffrax_saves_at_jump_at_t1` then fails. Raise the `diffrax` lower
+            # bound, then remove this block, its counterpart in `event_integrator.py`
+            # and that test.
+            if not self.fixed_step and self.discontinuity_ts.size > 0:
+                jump_ts = self.discontinuity_ts
+                # `prevbefore` needs a float, and the save times can be integers
+                t1 = jnp.asarray(t1, jnp.result_type(t1, float))
+                t1_value = jax.lax.stop_gradient(t1)
+                at_end = (jump_ts >= eqxi.prevbefore(t1_value)) & (jump_ts <= t1_value)
+                # a solve that starts in the last ULP would otherwise end before t0
+                at_end = at_end & (jump_ts > t0)
+                end = jnp.min(jnp.where(at_end, eqxi.prevbefore(jump_ts), t1_value))
+                t1 = t1 + jax.lax.stop_gradient(end - t1)
+                is_sub = lambda x: isinstance(x, dx.SubSaveAt)
+                saveat = eqx.tree_at(
+                    lambda s: [
+                        sub.ts
+                        for sub in jtu.tree_leaves(s.subs, is_leaf=is_sub)
+                        if sub.ts is not None
+                    ],
+                    saveat,
+                    replace_fn=lambda ts: jnp.minimum(ts, t1),
                 )
 
             # === jit the vector field: Diffrax and the unrolled solvers evaluate it
@@ -271,6 +359,7 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
                 adjoint=self.adjoint,
                 event=event,
                 max_steps=self.max_steps,
+                throw=throw,
                 progress_meter=progress_meter_to_diffrax(
                     cast(AbstractProgressMeter, self.options.progress_meter)
                 ),
@@ -533,6 +622,11 @@ class MESolveDiffraxIntegrator(
             y = unvectorize(y)
         return super().save(t, y)
 
+    def postprocess_saved(self, saved: SolveSaved, ylast: PyTree) -> SolveSaved:
+        if self.options.vectorized:
+            ylast = unvectorize(ylast)
+        return super().postprocess_saved(saved, ylast)
+
 
 mesolve_euler_integrator_constructor = partial(
     MESolveDiffraxIntegrator,
@@ -608,4 +702,111 @@ mepropagator_kvaerno3_integrator_constructor = partial(
 )
 mepropagator_kvaerno5_integrator_constructor = partial(
     MEPropagatorDiffraxIntegrator, diffrax_solver=dx.Kvaerno5(), fixed_step=False
+)
+
+
+class SteadyStateInfos(eqx.Module):
+    converged: Array
+    time: Array
+    steps: FixedStepInfos | AdaptiveStepInfos
+
+    def __str__(self) -> str:
+        if self.converged.ndim >= 1:
+            nconverged = f'{self.converged.sum()}/{self.converged.size} converged'
+            return f'{nconverged} | {self.steps}'
+        status = 'converged' if self.converged else 'not converged'
+        return f'{status} at t={self.time:.3g} | {self.steps}'
+
+
+class SteadyStateDiffraxIntegrator(MESolveDiffraxIntegrator):
+    """Integrator evolving the Lindblad master equation until its steady state using
+    the Diffrax library.
+    """
+
+    time_evolution: TimeEvolution
+
+    @property
+    def adjoint(self) -> dx.AbstractAdjoint:
+        # forward mode only, also without a gradient: reverse mode through the time
+        # evolution is wrong at the tolerances the stopping criterion requires
+        return dx.ForwardMode()
+
+    def run(self) -> Result:
+        # 2‖H‖ + 2Σ‖L_k‖² in spectral norm bounds the norm of the Lindbladian induced
+        # by the Frobenius norm; the stopping criterion carries no gradient
+        H = self.H(self.t0).to_jax()
+        LdLs = [(L.dag() @ L).to_jax() for L in self.L(self.t0)]
+        norm = 2 * jnp.abs(jnp.linalg.eigvalsh(H)).max()
+        norm += 2 * sum(jnp.linalg.eigvalsh(LdL).max() for LdL in LdLs)
+        method = self.time_evolution
+        threshold = jax.lax.stop_gradient(method.atol + method.rtol * norm)
+
+        vector_field = cast(dx.ODETerm, self.terms).vector_field
+
+        def cond_fn(t, y, args, **kwargs):  # noqa: ANN001, ANN202
+            residual = vector_field(t, y, args).to_jax()
+            return jnp.linalg.norm(residual) <= threshold
+
+        saveat = dx.SaveAt(t1=True)
+        solution = self.diffeqsolve(
+            self.t0, self.t1, self.y0, saveat, event=dx.Event(cond_fn), throw=False
+        )
+
+        # === collect and return results
+        state = jtu.tree_map(lambda x: x[0], solution.ys)
+        if self.options.vectorized:
+            state = unvectorize(state)
+        extra = self.options.save_extra(state) if self.options.save_extra else None
+        Esave = None
+        if self.Es is not None:
+            Esave = jnp.stack([expect(E, state) for E in self.Es])
+        saved = SolveSaved(state, extra, Esave)
+        infos = SteadyStateInfos(
+            converged=solution.result == dx.RESULTS.event_occurred,
+            time=cast(Array, solution.ts)[0],
+            steps=self.infos(solution.stats),
+        )
+        return self.result(saved, infos=infos)
+
+    def result(self, saved: SolveSaved, infos: PyTree | None = None) -> Result:
+        return self.result_class(
+            self.ts, self.time_evolution, self.gradient, self.options, saved, infos
+        )
+
+
+steadystate_euler_integrator_constructor = partial(
+    SteadyStateDiffraxIntegrator,
+    diffrax_solver=dx.Euler(),
+    fixed_step=True,
+    result_class=SteadyStateResult,
+)
+steadystate_dopri5_integrator_constructor = partial(
+    SteadyStateDiffraxIntegrator,
+    diffrax_solver=UnrolledDopri5(),
+    fixed_step=False,
+    result_class=SteadyStateResult,
+)
+steadystate_dopri8_integrator_constructor = partial(
+    SteadyStateDiffraxIntegrator,
+    diffrax_solver=UnrolledDopri8(),
+    fixed_step=False,
+    result_class=SteadyStateResult,
+)
+steadystate_tsit5_integrator_constructor = partial(
+    SteadyStateDiffraxIntegrator,
+    diffrax_solver=UnrolledTsit5(),
+    fixed_step=False,
+    result_class=SteadyStateResult,
+)
+steadystate_kvaerno3_integrator_constructor = partial(
+    SteadyStateDiffraxIntegrator,
+    diffrax_solver=dx.Kvaerno3(),
+    fixed_step=False,
+    result_class=SteadyStateResult,
+)
+steadystate_kvaerno5_integrator_constructor = partial(
+    SteadyStateDiffraxIntegrator,
+    diffrax_solver=dx.Kvaerno5(),
+    fixed_step=False,
+    result_class=SteadyStateResult,
 )
