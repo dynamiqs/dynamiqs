@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import functools
 import math
-import operator
 from collections.abc import Callable, Iterable, Sequence
 from functools import wraps
 from typing import Any, Protocol, TypeVar, cast
@@ -32,10 +30,6 @@ class HasShape(Protocol):
 
 
 HasShapeT = TypeVar('HasShapeT', bound=HasShape)
-
-
-def sum_qarrays(qarrays: list[QArray]) -> QArray:
-    return functools.reduce(operator.add, qarrays)
 
 
 def astimeqarray(x: QArrayLike | TimeQArray, argname: str) -> TimeQArray:
