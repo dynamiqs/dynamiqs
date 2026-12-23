@@ -40,3 +40,14 @@ def test_flat_batching(nL1):
     batch = jnp.broadcast_shapes(nH, nL1)
     assert result.state.shape == (*batch, n, n)
     assert result.infos.converged.shape == batch
+
+
+@pytest.mark.run(order=TEST_LONG)
+def test_cartesian_batching_gmres():
+    n, nH, nL1 = 2, (3,), (5, 6)
+    H, Ls = rand_steadystate_args(n, nH, [nL1])
+    result = dq.steadystate(H, Ls, method=dq.method.LyapunovGMRES())
+
+    batch = (*nH, *nL1)
+    assert result.state.shape == (*batch, n, n)
+    assert result.infos.converged.shape == batch
