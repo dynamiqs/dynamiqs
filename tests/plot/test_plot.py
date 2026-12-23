@@ -37,6 +37,16 @@ class TestPlots:
     def test_plot_wigner_rhos(self):
         plot.wigner_mosaic(self.rhos)
 
+    def test_wigner_gif_matches_gifit(self):
+        # `wigner_gif` reuses a single figure, `gifit` creates one per frame
+        kwargs = dict(xmax=4.0, ymax=2.0, vmax=0.3, cross=True)
+        gif = plot.wigner_gif(self.psis, npixels=21, **kwargs)
+        _, _, wig = wigner(self.psis, 4.0, 2.0, 21)
+        expected = plot.gifit(plot.wigner_data)(
+            wig, w=5.0, h=2.5, colorbar=False, **kwargs
+        )
+        assert gif.data == expected.data
+
     def test_diag_element(self):
         mat = jnp.arange(25).reshape(5, 5)
         for diag in range(-4, 5):

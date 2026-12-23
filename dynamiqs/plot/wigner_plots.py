@@ -1,17 +1,29 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import jax.numpy as jnp
 import numpy as np
 from IPython.display import Image
 from jaxtyping import ArrayLike
+from matplotlib import pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.colors import Normalize
+from tqdm import tqdm
 
 from .._checks import check_shape
 from ..qarrays.qarray import QArrayLike
 from ..qarrays.utils import asqarray, to_jax
 from ..utils import wigner as compute_wigner
-from .utils import add_colorbar, gif_indices, gifit, grid, optional_ax
+from .utils import (
+    add_colorbar,
+    capture_frame,
+    figax,
+    frames_to_gif,
+    gif_indices,
+    grid,
+    optional_ax,
+)
 
 __all__ = ['wigner_data', 'wigner', 'wigner_gif', 'wigner_mosaic']
 
@@ -323,18 +335,31 @@ def wigner_gif(
     indices = gif_indices(len(states), nframes)
     _, _, wig = compute_wigner(states[indices], xmax, ymax, npixels, hbar=hbar)
 
-    return gifit(wigner_data)(
-        list(wig),
-        w=w,
-        h=ymax / xmax * w,
-        xmax=xmax,
-        ymax=ymax,
+    plt.close()
+    fig, ax = figax(w=w, h=ymax / xmax * w)
+    wigner_data(
+        wig[0],
+        xmax,
+        ymax,
+        ax=ax,
         vmax=vmax,
         cmap=cmap,
         interpolation=interpolation,
         colorbar=False,
         cross=cross,
         clear=clear,
-        gif_duration=gif_duration,
-        fps=fps,
     )
+    image = ax.images[0]
+
+    def draw_frames() -> Iterator[np.ndarray]:
+        for data in tqdm(np.asarray(wig.clip(-vmax, vmax))):
+            image.set_data(data.T)
+            yield capture_frame(fig)
+            # Only the image changes between frames, so the layout of the first one is
+            # kept: computing it dominates the drawing time, and doing it again on the
+            # same figure moves the axes.
+            fig.set_layout_engine('none')
+
+    gif = frames_to_gif(draw_frames(), gif_duration, fps)
+    plt.close()
+    return gif
