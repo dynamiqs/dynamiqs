@@ -147,7 +147,7 @@ def steadystate(
         ```text title="Output"
         ==== SteadyStateResult ====
         Method  : TimeEvolution
-        Infos   : converged at t=18.7 | 180 steps (164 accepted, 16 rejected)
+        Infos   : converged at t=18.8 | 174 steps (165 accepted, 9 rejected)
         State   : QArray complex64 (16, 16) | 2.0 Kb
         Expects : Array complex64 (1,) | 0.0 Kb
         ```
