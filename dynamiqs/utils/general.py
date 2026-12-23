@@ -228,7 +228,7 @@ def signm(x: QArrayLike) -> QArray:
     x = check_hermitian(x, 'x')
     L, Q = x.asdense()._eigh()
     sign_L = jnp.diag(jnp.sign(L))
-    array = Q @ sign_L @ dag(Q)
+    array = Q @ sign_L @ Q.conj().mT
     return asqarray(array, dims=x.dims)
 
 

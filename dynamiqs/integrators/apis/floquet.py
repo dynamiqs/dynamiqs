@@ -46,14 +46,15 @@ def floquet(
     where $U(t_0, t_0+T)$ is the propagator over a single period $T$, with $t_0$ some
     arbitrary initial time (typically $t_0 = 0$). According to the Floquet theorem,
     these Floquet modes are periodic with period $T$ and form a complete basis for
-    the time evolution of the system. The $t=t_0$ Floquet modes are obtained from
-    diagonalization of the above propagator, while the $t \geq t_0$ Floquet modes are
-    obtained by propagating the $t=t_0$ Floquet modes forward in time, via
+    the time evolution of the system. The eigenvectors $v_m$ of the above propagator
+    are obtained from its diagonalization, and the returned Floquet modes are obtained
+    by propagating them forward in time, via
     $$
-        \Phi_{m}(t) = \exp(i\epsilon_{m}t)U(t_0, t)\Phi_{m}(t_0),
+        \Phi_{m}(t) = \exp(i\epsilon_{m}t)U(t_0, t)v_m,
     $$
-    where $U(t_0, t)$ is the propagator from $t_0$ to $t$. The quasienergies are only
-    defined modulo $2\pi/T$, they are returned in the interval $[-\pi/T, \pi/T)$.
+    where $U(t_0, t)$ is the propagator from $t_0$ to $t$. In particular,
+    $\Phi_{m}(t_0) = \exp(i\epsilon_{m}t_0)v_m$. The quasienergies are only defined
+    modulo $2\pi/T$, they are returned in the interval $[-\pi/T, \pi/T)$.
 
     Args:
         H (qarray-like or timeqarray of shape (...H, n, n)): Hamiltonian.

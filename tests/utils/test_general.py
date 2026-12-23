@@ -55,6 +55,12 @@ def test_signm(x):
 
 
 @pytest.mark.run(order=TEST_INSTANT)
+def test_signm_composite_dims():
+    x = dq.tensor(dq.sigmaz(), dq.eye(3))
+    assert dq.signm(x).dims == (2, 3)
+
+
+@pytest.mark.run(order=TEST_INSTANT)
 def test_trace(x):
     # check that no error is raised while tracing the function
     jax.jit(dq.trace).trace(x)
