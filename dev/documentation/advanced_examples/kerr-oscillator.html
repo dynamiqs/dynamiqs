@@ -7734,7 +7734,7 @@ with <span class="arithmatex">\(\kappa\)</span> the rate of single-photon dissip
 <span class="go">Array(1.434+0.j, dtype=complex64)</span>
 </code></pre></div>
 <p>Alternatively, we can also plot the Wigner function of the evolved state.</p>
-<div class="highlight"><pre><span></span><code><span class="n">gif</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">plot</span><span class="o">.</span><span class="n">wigner_gif</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">states</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">gif_duration</span><span class="o">=</span><span class="mf">10.0</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><span class="n">gif</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">plot</span><span class="o">.</span><span class="n">wigner_gif</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">states</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">gif_duration</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span>
 </code></pre></div>
 <!-- invisible-code-block: python
 rendergif(gif, 'wigner-kerr-oscillator')
@@ -7745,7 +7745,7 @@ rendergif(gif, 'wigner-kerr-oscillator')
 <h3 id="time-evolution-of-the-cavity-field">Time evolution of the cavity field</h3>
 <p>One of the most striking features of the Kerr oscillator is the periodic revival of the initial coherent state. This phenomenon is a direct consequence of the non-linear interaction between the photons in the cavity. We can observe this effect by plotting the absolute value of the <strong>cavity field as a function of time</strong>, for a simulation time over several units of Kerr, and as long as photon loss is not too important.</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># simulation parameters</span>
-<span class="n">n</span> <span class="o">=</span> <span class="mi">32</span>
+<span class="n">n</span> <span class="o">=</span> <span class="mi">16</span>
 <span class="n">K</span> <span class="o">=</span> <span class="mf">1.0</span>
 <span class="n">kappa</span> <span class="o">=</span> <span class="mf">0.02</span>
 <span class="n">alpha0</span> <span class="o">=</span> <span class="mf">2.0</span>
@@ -7793,7 +7793,7 @@ renderfig('photon-number-kerr-oscillator')
 
 <span class="c1"># save times</span>
 <span class="n">T</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="n">K</span>  <span class="c1"># a single revival</span>
-<span class="n">tsave</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="mi">100</span><span class="p">)</span>
+<span class="n">tsave</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">T</span><span class="p">])</span>  <span class="c1"># only the initial and final fields are needed</span>
 
 <span class="c1"># run batched simulation</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">mesolve</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="n">jump_ops</span><span class="p">,</span> <span class="n">psi0</span><span class="p">,</span> <span class="n">tsave</span><span class="p">,</span> <span class="n">exp_ops</span><span class="o">=</span><span class="n">exp_ops</span><span class="p">)</span>
@@ -7817,7 +7817,7 @@ renderfig('amplitude-revivals-kerr-oscillator')
 <h3 id="rabi-oscillations">Rabi oscillations</h3>
 <p>Because this regime describes an <strong>effective two-level system</strong>, we can observe Rabi oscillations. These can be simulated by constant driving the system initialized in vacuum.</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># simulation parameters</span>
-<span class="n">n</span> <span class="o">=</span> <span class="mi">8</span>
+<span class="n">n</span> <span class="o">=</span> <span class="mi">5</span>
 <span class="n">K</span> <span class="o">=</span> <span class="mf">200.0</span>
 <span class="n">epsilon</span> <span class="o">=</span> <span class="mf">40.0</span>
 <span class="n">kappa</span> <span class="o">=</span> <span class="mf">1.0</span>
@@ -7889,10 +7889,10 @@ renderfig('rabi-oscillations-kerr-oscillator')
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
 
 <span class="c1"># simulation parameters</span>
-<span class="n">n</span> <span class="o">=</span> <span class="mi">8</span>
+<span class="n">n</span> <span class="o">=</span> <span class="mi">5</span>
 <span class="n">K</span> <span class="o">=</span> <span class="mf">200.0</span>
 <span class="n">kappa</span> <span class="o">=</span> <span class="mf">1.0</span>
-<span class="n">ntsave</span> <span class="o">=</span> <span class="mi">401</span>
+<span class="n">ntsave</span> <span class="o">=</span> <span class="mi">101</span>
 
 <span class="c1"># parameters to sweep</span>
 <span class="n">Ts</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.05</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mi">24</span><span class="p">)</span>
@@ -7947,15 +7947,14 @@ renderfig('pipulse-kerr-oscillator')
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">optax</span>
 
 <span class="c1"># simulation parameters</span>
-<span class="n">n</span> <span class="o">=</span> <span class="mi">8</span>
+<span class="n">n</span> <span class="o">=</span> <span class="mi">5</span>
 <span class="n">K</span> <span class="o">=</span> <span class="mf">200.0</span>
 <span class="n">kappa</span> <span class="o">=</span> <span class="mf">1.0</span>
 <span class="n">T</span> <span class="o">=</span> <span class="mf">0.2</span>
-<span class="n">ntsave</span> <span class="o">=</span> <span class="mi">401</span>
 
 <span class="c1"># optimization parameters</span>
 <span class="n">ntpulse</span> <span class="o">=</span> <span class="mi">101</span>  <span class="c1"># number of pieces in the parametrized pulse</span>
-<span class="n">nepochs</span> <span class="o">=</span> <span class="mi">300</span>  <span class="c1"># number of optimization epochs</span>
+<span class="n">nepochs</span> <span class="o">=</span> <span class="mi">200</span>  <span class="c1"># number of optimization epochs</span>
 <span class="n">learning_rate</span> <span class="o">=</span> <span class="mf">0.2</span>  <span class="c1"># gradient descent learning rate</span>
 
 <span class="c1"># operators, initial state, and expectation operator</span>
@@ -7965,8 +7964,8 @@ renderfig('pipulse-kerr-oscillator')
 <span class="n">psi0</span> <span class="o">=</span> <span class="n">dq</span><span class="o">.</span><span class="n">basis</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
 <span class="n">exp_ops</span> <span class="o">=</span> <span class="p">[</span><span class="n">dq</span><span class="o">.</span><span class="n">proj</span><span class="p">(</span><span class="n">dq</span><span class="o">.</span><span class="n">basis</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">dq</span><span class="o">.</span><span class="n">proj</span><span class="p">(</span><span class="n">dq</span><span class="o">.</span><span class="n">basis</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">1</span><span class="p">))]</span>
 
-<span class="c1"># save times and pulse times (not necessarely the same)</span>
-<span class="n">tsave</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">ntsave</span><span class="p">)</span>
+<span class="c1"># save times and pulse times (not necessarily the same)</span>
+<span class="n">tsave</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">T</span><span class="p">])</span>  <span class="c1"># only the final state is needed</span>
 <span class="n">tpulse</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">ntpulse</span><span class="p">)</span>
 
 
@@ -7987,12 +7986,10 @@ renderfig('pipulse-kerr-oscillator')
 
 
 <span class="c1"># losses to minimize</span>
-<span class="nd">@jax</span><span class="o">.</span><span class="n">jit</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">compute_fidelity_loss</span><span class="p">(</span><span class="n">amps</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">weight</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">compute_fidelity</span><span class="p">(</span><span class="n">amps</span><span class="p">))</span>
 
 
-<span class="nd">@jax</span><span class="o">.</span><span class="n">jit</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">compute_smoothness_loss</span><span class="p">(</span><span class="n">amps</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">weight</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">pad</span><span class="p">(</span><span class="n">amps</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
 
@@ -8000,12 +7997,12 @@ renderfig('pipulse-kerr-oscillator')
 <span class="c1"># seed amplitudes</span>
 <span class="n">amps_seed</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="n">T</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">ntpulse</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="n">j</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">ntpulse</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
 
-<span class="c1"># optimization loop</span>
 <span class="n">optimizer</span> <span class="o">=</span> <span class="n">optax</span><span class="o">.</span><span class="n">adam</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">)</span>
-<span class="n">amps</span> <span class="o">=</span> <span class="n">amps_seed</span>
-<span class="n">opt_state</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="n">amps</span><span class="p">)</span>
-<span class="n">losses</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nepochs</span><span class="p">):</span>
+
+
+<span class="c1"># optimization step, compiled as a whole with `jax.jit`</span>
+<span class="nd">@jax</span><span class="o">.</span><span class="n">jit</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">update</span><span class="p">(</span><span class="n">amps</span><span class="p">,</span> <span class="n">opt_state</span><span class="p">):</span>
     <span class="c1"># compute losses and their gradients with `jax.value_and_grad`</span>
     <span class="n">fidelity_loss</span><span class="p">,</span> <span class="n">fidelity_grad</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">value_and_grad</span><span class="p">(</span><span class="n">compute_fidelity_loss</span><span class="p">)(</span><span class="n">amps</span><span class="p">)</span>
     <span class="n">smoothness_loss</span><span class="p">,</span> <span class="n">smoothness_grad</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">value_and_grad</span><span class="p">(</span><span class="n">compute_smoothness_loss</span><span class="p">)(</span><span class="n">amps</span><span class="p">)</span>
@@ -8014,9 +8011,16 @@ renderfig('pipulse-kerr-oscillator')
     <span class="c1"># update amplitudes with optimizer</span>
     <span class="n">updates</span><span class="p">,</span> <span class="n">opt_state</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">grads</span><span class="o">.</span><span class="n">conj</span><span class="p">(),</span> <span class="n">opt_state</span><span class="p">)</span>
     <span class="n">amps</span> <span class="o">=</span> <span class="n">optax</span><span class="o">.</span><span class="n">apply_updates</span><span class="p">(</span><span class="n">amps</span><span class="p">,</span> <span class="n">updates</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">amps</span><span class="p">,</span> <span class="n">opt_state</span><span class="p">,</span> <span class="p">(</span><span class="n">fidelity_loss</span><span class="p">,</span> <span class="n">smoothness_loss</span><span class="p">)</span>
 
-    <span class="c1"># store losses</span>
-    <span class="n">losses</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">fidelity_loss</span><span class="p">,</span> <span class="n">smoothness_loss</span><span class="p">])</span>
+
+<span class="c1"># optimization loop</span>
+<span class="n">amps</span> <span class="o">=</span> <span class="n">amps_seed</span>
+<span class="n">opt_state</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="n">amps</span><span class="p">)</span>
+<span class="n">losses</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nepochs</span><span class="p">):</span>
+    <span class="n">amps</span><span class="p">,</span> <span class="n">opt_state</span><span class="p">,</span> <span class="n">loss</span> <span class="o">=</span> <span class="n">update</span><span class="p">(</span><span class="n">amps</span><span class="p">,</span> <span class="n">opt_state</span><span class="p">)</span>
+    <span class="n">losses</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
 
 <span class="c1"># plot optimized pulse</span>
 <span class="n">dq</span><span class="o">.</span><span class="n">plot</span><span class="o">.</span><span class="n">pwc_pulse</span><span class="p">(</span><span class="n">tpulse</span><span class="p">,</span> <span class="n">amps</span><span class="p">)</span>
