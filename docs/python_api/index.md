@@ -41,6 +41,16 @@ The **Dynamiqs** Python API features two main types of functions: solvers of dif
         members:
         - QArray
 
+### Layouts
+
+::: dynamiqs.qarrays.layout
+    options:
+        extra:
+            table: true
+        members:
+        - dense
+        - dia
+
 ### Time-dependent qarrays
 
 ::: dynamiqs.time_qarray
@@ -78,6 +88,9 @@ The **Dynamiqs** Python API features two main types of functions: solvers of dif
         - DiffusiveMonteCarlo
         - LowRank
         - TimeEvolution
+        - LyapunovGMRES
+        - LinearSolver
+        - Method
 
 ### Gradients (dq.gradient)
 
@@ -90,6 +103,27 @@ The **Dynamiqs** Python API features two main types of functions: solvers of dif
         - BackwardCheckpointed
         - Forward
         - HigherOrder
+        - Implicit
+        - Gradient
+
+### Results
+
+::: dynamiqs.result
+    options:
+        extra:
+            table: true
+        members:
+        - SESolveResult
+        - MESolveResult
+        - MESolveLowRankResult
+        - SEPropagatorResult
+        - MEPropagatorResult
+        - SteadyStateResult
+        - FloquetResult
+        - JSSESolveResult
+        - JSMESolveResult
+        - DSSESolveResult
+        - DSMESolveResult
 
 ### Progress meters
 
@@ -239,6 +273,7 @@ The **Dynamiqs** Python API features two main types of functions: solvers of dif
         - set_precision
         - set_matmul_precision
         - set_layout
+        - set_composite
         - set_progress_meter
 
 

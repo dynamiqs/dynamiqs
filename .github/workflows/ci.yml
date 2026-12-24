@@ -1,16 +1,17 @@
 name: ci
 
 on:
-  push:
-    branches:
-      - main
+  # nightly on main instead of on every merge, which lands code that its pull request
+  # has already tested
+  schedule:
+    - cron: '17 3 * * *'
   pull_request:
     branches:
       - main
   workflow_dispatch:
 
 concurrency:
-  # cancel previous runs of this workflow (only for the same pull request, not for main)
+  # cancel previous runs of this workflow (only for the same pull request)
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
@@ -53,7 +54,7 @@ jobs:
         # highest runs on the latest Python, as recent JAX releases drop older ones.
         # lowest-direct installs the lowest versions that pyproject.toml allows for the
         # direct dependencies, to check that they install and work: a pull request only
-        # runs its first shard (added by `include`), main runs them all.
+        # runs its first shard (added by `include`), the nightly run runs them all.
         resolution: ${{ fromJSON(github.event_name == 'pull_request' && '["highest"]' || '["highest", "lowest-direct"]') }}
         group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
         include:
@@ -81,9 +82,9 @@ jobs:
       - name: List installed dependencies
         run: uv pip list
 
-      # The compiled programs are cached across runs: main fills the cache (see
-      # `save-jax-cache`), pull requests only read it. The entries are specific to the
-      # JAX version and to the CPU model, so a mismatch is a cache miss. The cache
+      # The compiled programs are cached across runs: the nightly run fills the cache
+      # (see `save-jax-cache`), pull requests only read it. The entries are specific to
+      # the JAX version and to the CPU model, so a mismatch is a cache miss. The cache
       # restarts empty every week, to drop the programs that no longer exist.
       - name: Get the week of the JAX compilation cache
         id: week
@@ -95,10 +96,10 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: jax_cache
-          key: jax-${{ steps.week.outputs.week }}-${{ github.run_id }}
+          key: jax-v2-${{ steps.week.outputs.week }}-${{ github.run_id }}
           restore-keys: |
-            jax-${{ steps.week.outputs.week }}-
-            ${{ github.event_name == 'pull_request' && 'jax-' || '' }}
+            jax-v2-${{ steps.week.outputs.week }}-
+            ${{ github.event_name == 'pull_request' && 'jax-v2-' || '' }}
 
       - name: Run tests (shard ${{ matrix.group }}/12)
         run: uv run task test --splits 12 --group ${{ matrix.group }} --splitting-algorithm least_duration
@@ -129,21 +130,28 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: jax_cache
-          key: jax-${{ steps.week.outputs.week }}-${{ github.run_id }}
-          restore-keys: jax-${{ steps.week.outputs.week }}-
+          key: jax-v2-${{ steps.week.outputs.week }}-${{ github.run_id }}
+          restore-keys: jax-v2-${{ steps.week.outputs.week }}-
 
-      - name: Add the new entries of all the shards
+      - name: Download the new entries of all the shards
         uses: actions/download-artifact@v8
         with:
           pattern: jax-cache-*
-          path: jax_cache
-          merge-multiple: true
+          path: jax_cache_shards
+
+      # Several shards compile the same program, to different bytes under the same
+      # name. `merge-multiple` extracts the artifacts concurrently, which mixes them,
+      # so the entries are copied one at a time.
+      - name: Add the new entries of all the shards
+        run: |
+          mkdir -p jax_cache
+          find jax_cache_shards -type f -name '*-cache' -exec cp {} jax_cache/ \;
 
       - name: Save the JAX compilation cache
         uses: actions/cache/save@v6
         with:
           path: jax_cache
-          key: jax-${{ steps.week.outputs.week }}-${{ github.run_id }}
+          key: jax-v2-${{ steps.week.outputs.week }}-${{ github.run_id }}
 
   doctest-code:
     runs-on: ubuntu-latest

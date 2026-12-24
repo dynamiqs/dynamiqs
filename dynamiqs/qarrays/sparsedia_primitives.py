@@ -11,6 +11,8 @@ from jax import lax
 from jax._src.core import concrete_or_error
 from jaxtyping import Array
 
+from .._utils import MIN_SIZE_ODD, odd_sized
+
 
 def _sparsedia_slice(offset: int) -> slice:
     # Return the slice that selects the non-zero elements of a diagonal of given offset.
@@ -490,6 +492,22 @@ def autopad_sparsedia_diags(offsets: tuple[int, ...], diags: Sequence[Array]) ->
 MAX_FUSED_SHIFTS = 32
 
 
+def _pass_barrier(x: Array) -> Array:
+    # Keeps XLA from fusing the passes of `lindbladian_sparsedia` back into one. On
+    # GPU, a large pass is also written out with an odd number of elements (see
+    # `odd_sized`). The barrier passed to `odd_sized` keeps the passes of the tangents
+    # apart too, but they are not padded. On CPU the odd size brings nothing, and a
+    # jitted Lindbladian of two passes was 1.2 to 2.5x slower with it. For one state
+    # below `MIN_SIZE_ODD` it brings nothing on GPU either, and costs a copy. Under
+    # vmap, `x.size` counts one state only, so a batch of smaller states is not padded,
+    # however large it is. The backend is chosen when tracing (see
+    # `add_sparsedia_sparsedia`).
+    if jax.default_backend() != 'gpu' or x.size < MIN_SIZE_ODD:
+        return jax.lax.optimization_barrier(x)
+    (x,) = odd_sized(lambda x: (jax.lax.optimization_barrier(x),), x)
+    return x
+
+
 def lindbladian_sparsedia(
     left: tuple[tuple[int, ...], Array],
     right: tuple[tuple[int, ...], Array],
@@ -541,8 +559,7 @@ def lindbladian_sparsedia(
     out = jnp.zeros_like(rho)
     for i in chain(*passes):
         if i in starts:
-            # keeps XLA from fusing the passes back into one
-            out = jax.lax.optimization_barrier(out)
+            out = _pass_barrier(out)
         p, q, paired = items[i]
         out = out + (term(p, q) + term(q, p) if paired else term(p, q))
     return out

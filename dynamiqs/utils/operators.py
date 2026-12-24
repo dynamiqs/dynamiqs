@@ -7,11 +7,12 @@ import jax.numpy as jnp
 from jax.typing import ArrayLike
 
 from .._utils import cdtype
+from ..qarrays.composite_qarray import get_composite
 from ..qarrays.layout import Layout, dense, get_layout
 from ..qarrays.materialized_qarray import MaterializedQArray
 from ..qarrays.qarray import QArray, QArrayLike, get_dims
 from ..qarrays.sparsedia_dataarray import SparseDIADataArray
-from ..qarrays.utils import asqarray, init_dims, sparsedia_from_dict, stack, to_jax
+from ..qarrays.utils import asqarray, init_dims, sparsedia_from_dict, stack
 from .general import tensor
 
 __all__ = [
@@ -58,7 +59,8 @@ def eye(*dims: int, layout: Layout | None = None) -> QArray:
 
     Args:
         *dims: Hilbert space dimension of each subsystem.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (n, n)): Identity operator, with _n = prod(dims)_.
@@ -107,8 +109,9 @@ def eye_like(
         dims (tuple of ints or None): Hilbert space dimension of each subsystem.
             Defaults to `None` (`x.dims` if available, individual system `dims=(n,)`
             otherwise).
-        layout (dq.dense, dq.dia or None): Overrides the returned matrix layout. If
-            `None`, the layout is the same as `x`.
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the layout
+            of `x` if it is a qarray, and otherwise the default set by
+            [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (n, n)): Identity operator, with _n = prod(dims)_.
@@ -139,9 +142,7 @@ def eye_like(
     """
     xdims = get_dims(x)
     _layout = layout or getattr(x, 'layout', None)
-    # todo: we should rather use a _get_shape util that never converts to a jax array
-    x = to_jax(x)
-    dims = init_dims(xdims, dims, x.shape)
+    dims = init_dims(xdims, dims, asqarray(x).shape)
     return eye(*dims, layout=_layout)
 
 
@@ -156,7 +157,8 @@ def zeros(*dims: int, layout: Layout | None = None) -> QArray:
 
     Args:
         *dims: Hilbert space dimension of each subsystem.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (n, n)): Null operator, with _n = prod(dims)_.
@@ -205,8 +207,9 @@ def zeros_like(
         dims (tuple of ints or None): Hilbert space dimension of each subsystem.
             Defaults to `None` (`x.dims` if available, individual system `dims=(n,)`
             otherwise).
-        layout (dq.dense, dq.dia or None): Overrides the returned matrix layout. If
-            `None`, the layout is the same as `x`.
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the layout
+            of `x` if it is a qarray, and otherwise the default set by
+            [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (n, n)): Null operator, with _n = prod(dims)_.
@@ -237,19 +240,23 @@ def zeros_like(
     """
     xdims = get_dims(x)
     _layout = layout or getattr(x, 'layout', None)
-    # todo: we should rather use a _get_shape util that never converts to a jax array
-    x = to_jax(x)
-    dims = init_dims(xdims, dims, x.shape)
+    dims = init_dims(xdims, dims, asqarray(x).shape)
     return zeros(*dims, layout=_layout)
 
 
 @overload
-def destroy(dim: int, /, *, layout: Layout | None = None) -> QArray: ...
+def destroy(
+    dim: int, /, *, layout: Layout | None = None, composite: bool | None = None
+) -> QArray: ...
 @overload
-def destroy(*dims: int, layout: Layout | None = None) -> tuple[QArray, ...]: ...
+def destroy(
+    *dims: int, layout: Layout | None = None, composite: bool | None = None
+) -> tuple[QArray, ...]: ...
 
 
-def destroy(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, ...]:
+def destroy(
+    *dims: int, layout: Layout | None = None, composite: bool | None = None
+) -> QArray | tuple[QArray, ...]:
     r"""Returns a bosonic annihilation operator, or a tuple of annihilation operators
     for a multi-mode system.
 
@@ -263,7 +270,11 @@ def destroy(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, 
 
     Args:
         *dims: Hilbert space dimension of each mode.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
+        composite: Whether to store each operator as its factors (`True`, `False`
+            or `None`). If `None`, uses the default set by
+            [`dq.set_composite()`][dynamiqs.set_composite]. Ignored for a single mode.
 
     Returns:
         (qarray or tuple of qarrays, each of shape (n, n)): Annihilation operator(s),
@@ -296,8 +307,15 @@ def destroy(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, 
          [    ⋅         ⋅         ⋅         ⋅     1.   +0.j     ⋅    ]
          [    ⋅         ⋅         ⋅         ⋅         ⋅     1.414+0.j]
          [    ⋅         ⋅         ⋅         ⋅         ⋅         ⋅    ]]
-    """
+
+        With `composite=True`, each operator is stored as its factors:
+        >>> a, b = dq.destroy(2, 3, composite=True)
+        >>> a
+        CompositeQArray: shape=(6, 6), dims=(2, 3), dtype=complex64, layout=dia, n_terms=1
+          term[0]: coeff=1.0, op_dims=((2,), (3,))
+    """  # noqa: E501
     layout = get_layout(layout)
+    composite = get_composite(composite)
 
     def destroy_single(dim: int) -> QArray:
         diag = jnp.sqrt(jnp.arange(1, dim, dtype=cdtype()))
@@ -312,18 +330,26 @@ def destroy(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, 
     a = [destroy_single(dim) for dim in dims]
     Id = [eye(dim, layout=layout) for dim in dims]
     return tuple(
-        tensor(*[a[j] if i == j else Id[j] for j in range(len(dims))])
+        tensor(
+            *[a[j] if i == j else Id[j] for j in range(len(dims))], composite=composite
+        )
         for i in range(len(dims))
     )
 
 
 @overload
-def create(dim: int, /, *, layout: Layout | None = None) -> QArray: ...
+def create(
+    dim: int, /, *, layout: Layout | None = None, composite: bool | None = None
+) -> QArray: ...
 @overload
-def create(*dims: int, layout: Layout | None = None) -> tuple[QArray, ...]: ...
+def create(
+    *dims: int, layout: Layout | None = None, composite: bool | None = None
+) -> tuple[QArray, ...]: ...
 
 
-def create(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, ...]:
+def create(
+    *dims: int, layout: Layout | None = None, composite: bool | None = None
+) -> QArray | tuple[QArray, ...]:
     r"""Returns a bosonic creation operator, or a tuple of creation operators for a
     multi-mode system.
 
@@ -337,7 +363,11 @@ def create(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, .
 
     Args:
         *dims: Hilbert space dimension of each mode.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
+        composite: Whether to store each operator as its factors (`True`, `False`
+            or `None`). If `None`, uses the default set by
+            [`dq.set_composite()`][dynamiqs.set_composite]. Ignored for a single mode.
 
     Returns:
         (qarray or tuple of qarrays, each of shape (n, n)): Creation operator(s), with
@@ -372,6 +402,7 @@ def create(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, .
          [    ⋅         ⋅         ⋅         ⋅     1.414+0.j     ⋅    ]]
     """
     layout = get_layout(layout)
+    composite = get_composite(composite)
 
     def create_single(dim: int) -> QArray:
         diag = jnp.sqrt(jnp.arange(1, dim, dtype=cdtype()))
@@ -386,12 +417,17 @@ def create(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, .
     adag = [create_single(dim) for dim in dims]
     Id = [eye(dim, layout=layout) for dim in dims]
     return tuple(
-        tensor(*[adag[j] if i == j else Id[j] for j in range(len(dims))])
+        tensor(
+            *[adag[j] if i == j else Id[j] for j in range(len(dims))],
+            composite=composite,
+        )
         for i in range(len(dims))
     )
 
 
-def fdestroy(n: int, *, layout: Layout | None = None) -> QArray | tuple[QArray, ...]:
+def fdestroy(
+    n: int, *, layout: Layout | None = None, composite: bool | None = None
+) -> QArray | tuple[QArray, ...]:
     r"""Returns a fermionic annihilation operator, or a tuple of annihilation operators
     for a multi-mode system.
 
@@ -407,7 +443,11 @@ def fdestroy(n: int, *, layout: Layout | None = None) -> QArray | tuple[QArray, 
 
     Args:
         n: Number of fermionic modes.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
+        composite: Whether to store each operator as its factors (`True`, `False`
+            or `None`). If `None`, uses the default set by
+            [`dq.set_composite()`][dynamiqs.set_composite]. Ignored for a single mode.
 
     Returns:
         (qarray or tuple of qarrays, each of shape (2^n, 2^n)): Annihilation
@@ -440,13 +480,18 @@ def fdestroy(n: int, *, layout: Layout | None = None) -> QArray | tuple[QArray, 
     Id = eye(2, layout=layout)
     # Jordan-Wigner strings
     operators = tuple(
-        tensor(*[z if j < k else a if j == k else Id for j in range(n)])
+        tensor(
+            *[z if j < k else a if j == k else Id for j in range(n)],
+            composite=composite,
+        )
         for k in range(n)
     )
     return operators[0] if n == 1 else operators
 
 
-def fcreate(n: int, *, layout: Layout | None = None) -> QArray | tuple[QArray, ...]:
+def fcreate(
+    n: int, *, layout: Layout | None = None, composite: bool | None = None
+) -> QArray | tuple[QArray, ...]:
     r"""Returns a fermionic creation operator, or a tuple of creation operators for a
     multi-mode system.
 
@@ -462,7 +507,11 @@ def fcreate(n: int, *, layout: Layout | None = None) -> QArray | tuple[QArray, .
 
     Args:
         n: Number of fermionic modes.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
+        composite: Whether to store each operator as its factors (`True`, `False`
+            or `None`). If `None`, uses the default set by
+            [`dq.set_composite()`][dynamiqs.set_composite]. Ignored for a single mode.
 
     Returns:
         (qarray or tuple of qarrays, each of shape (2^n, 2^n)): Creation operator(s).
@@ -495,19 +544,28 @@ def fcreate(n: int, *, layout: Layout | None = None) -> QArray | tuple[QArray, .
     Id = eye(2, layout=layout)
     # Jordan-Wigner strings
     operators = tuple(
-        tensor(*[z if j < k else adag if j == k else Id for j in range(n)])
+        tensor(
+            *[z if j < k else adag if j == k else Id for j in range(n)],
+            composite=composite,
+        )
         for k in range(n)
     )
     return operators[0] if n == 1 else operators
 
 
 @overload
-def number(dim: int, /, *, layout: Layout | None = None) -> QArray: ...
+def number(
+    dim: int, /, *, layout: Layout | None = None, composite: bool | None = None
+) -> QArray: ...
 @overload
-def number(*dims: int, layout: Layout | None = None) -> tuple[QArray, ...]: ...
+def number(
+    *dims: int, layout: Layout | None = None, composite: bool | None = None
+) -> tuple[QArray, ...]: ...
 
 
-def number(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, ...]:
+def number(
+    *dims: int, layout: Layout | None = None, composite: bool | None = None
+) -> QArray | tuple[QArray, ...]:
     r"""Returns the number operator of a bosonic mode, or a tuple of number operators
     for a multi-mode system.
 
@@ -522,7 +580,11 @@ def number(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, .
 
     Args:
         *dims: Hilbert space dimension of each mode.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
+        composite: Whether to store each operator as its factors (`True`, `False`
+            or `None`). If `None`, uses the default set by
+            [`dq.set_composite()`][dynamiqs.set_composite]. Ignored for a single mode.
 
     Returns:
         (qarray or tuple of qarrays, each of shape (n, n)): Number operator(s), with
@@ -557,6 +619,7 @@ def number(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, .
          [  ⋅      ⋅      ⋅      ⋅      ⋅    2.+0.j]]
     """  # noqa: E501
     layout = get_layout(layout)
+    composite = get_composite(composite)
 
     def number_single(dim: int) -> QArray:
         diag = jnp.arange(0, dim, dtype=cdtype())
@@ -571,7 +634,10 @@ def number(*dims: int, layout: Layout | None = None) -> QArray | tuple[QArray, .
     nums = [number_single(dim) for dim in dims]
     Id = [eye(dim, layout=layout) for dim in dims]
     return tuple(
-        tensor(*[nums[j] if i == j else Id[j] for j in range(len(dims))])
+        tensor(
+            *[nums[j] if i == j else Id[j] for j in range(len(dims))],
+            composite=composite,
+        )
         for i in range(len(dims))
     )
 
@@ -584,7 +650,8 @@ def parity(dim: int, *, layout: Layout | None = None) -> QArray:
 
     Args:
         dim: Dimension of the Hilbert space.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (dim, dim)): Parity operator.
@@ -619,7 +686,8 @@ def displace(dim: int, alpha: ArrayLike) -> QArray:
         alpha (array-like of shape (...)): Displacement amplitude.
 
     Returns:
-        (qarray of shape (..., dim, dim)): Displacement operator.
+        (qarray of shape (..., dim, dim)): Displacement operator, always in `dq.dense`
+            layout.
 
     Examples:
         >>> dq.displace(4, 0.5)
@@ -651,7 +719,8 @@ def squeeze(dim: int, z: ArrayLike) -> QArray:
         z (array-like of shape (...)): Squeezing amplitude.
 
     Returns:
-        (qarray of shape (..., dim, dim)): Squeezing operator.
+        (qarray of shape (..., dim, dim)): Squeezing operator, always in `dq.dense`
+            layout.
 
     Examples:
         >>> dq.squeeze(4, 0.5)
@@ -681,7 +750,8 @@ def quadrature(
     Args:
         dim: Dimension of the Hilbert space.
         phi: Phase angle.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
         hbar: Value of $\hbar$ in the commutation relation $[\hat{x}, \hat{p}]
             = i\hbar$. Common choices are `0.5` (default), `1.0`, and `2.0`.
 
@@ -710,7 +780,8 @@ def position(dim: int, *, layout: Layout | None = None, hbar: float = 0.5) -> QA
 
     Args:
         dim: Dimension of the Hilbert space.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
         hbar: Value of $\hbar$ in the commutation relation $[\hat{x}, \hat{p}]
             = i\hbar$. Common choices are `0.5` (default), `1.0`, and `2.0`.
 
@@ -734,7 +805,8 @@ def momentum(dim: int, *, layout: Layout | None = None, hbar: float = 0.5) -> QA
 
     Args:
         dim: Dimension of the Hilbert space.
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
         hbar: Value of $\hbar$ in the commutation relation $[\hat{x}, \hat{p}]
             = i\hbar$. Common choices are `0.5` (default), `1.0`, and `2.0`.
 
@@ -759,7 +831,8 @@ def sigmax(*, layout: Layout | None = None) -> QArray:
     It is defined by $\sigma_x = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix}$.
 
     Args:
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (2, 2)): Pauli $\sigma_x$ operator.
@@ -786,7 +859,8 @@ def sigmay(*, layout: Layout | None = None) -> QArray:
     It is defined by $\sigma_y = \begin{pmatrix} 0 & -i \\ i & 0 \end{pmatrix}$.
 
     Args:
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (2, 2)): Pauli $\sigma_y$ operator.
@@ -813,7 +887,8 @@ def sigmaz(*, layout: Layout | None = None) -> QArray:
     It is defined by $\sigma_z = \begin{pmatrix} 1 & 0 \\ 0 & -1 \end{pmatrix}$.
 
     Args:
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (2, 2)): Pauli $\sigma_z$ operator.
@@ -838,7 +913,8 @@ def sigmap(*, layout: Layout | None = None) -> QArray:
     It is defined by $\sigma_+ = \begin{pmatrix} 0 & 1 \\ 0 & 0 \end{pmatrix}$.
 
     Args:
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (2, 2)): Pauli $\sigma_+$ operator.
@@ -864,7 +940,8 @@ def sigmam(*, layout: Layout | None = None) -> QArray:
     It is defined by $\sigma_- = \begin{pmatrix} 0 & 0 \\ 1 & 0 \end{pmatrix}$.
 
     Args:
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (2, 2)): Pauli $\sigma_-$ operator.
@@ -888,7 +965,8 @@ def xyz(*, layout: Layout | None = None) -> QArray:
     r"""Returns the Pauli $\sigma_x$, $\sigma_y$ and $\sigma_z$ operators.
 
     Args:
-        layout: Matrix layout (`dq.dense`, `dq.dia` or `None`).
+        layout: Matrix layout (`dq.dense` or `dq.dia`). If `None`, uses the default
+            set by [`dq.set_layout()`][dynamiqs.set_layout].
 
     Returns:
         (qarray of shape (3, 2, 2)): Pauli $\sigma_x$, $\sigma_y$ and $\sigma_z$
@@ -909,7 +987,7 @@ def xyz(*, layout: Layout | None = None) -> QArray:
     return stack([sigmax(layout=layout), sigmay(layout=layout), sigmaz(layout=layout)])
 
 
-def hadamard(n: int = 1) -> QArray:
+def hadamard(n: int = 1, *, composite: bool | None = None) -> QArray:
     r"""Returns the Hadamard transform on $n$ qubits.
 
     For a single qubit, it is defined by
@@ -926,9 +1004,13 @@ def hadamard(n: int = 1) -> QArray:
 
     Args:
         n: Number of qubits to act on.
+        composite: Whether to store the operator as its factors (`True`, `False` or
+            `None`). If `None`, uses the default set by
+            [`dq.set_composite()`][dynamiqs.set_composite]. Ignored for a single qubit.
 
     Returns:
-        (qarray of shape (2^n, 2^n)): Hadamard transform operator.
+        (qarray of shape (2^n, 2^n)): Hadamard transform operator, always in `dq.dense`
+            layout.
 
     Examples:
         >>> dq.hadamard()
@@ -944,7 +1026,7 @@ def hadamard(n: int = 1) -> QArray:
     """
     H1 = jnp.array([[1, 1], [1, -1]], dtype=cdtype()) / jnp.sqrt(2)
     Hs = jnp.broadcast_to(H1, (n, 2, 2))  # (n, 2, 2)
-    return tensor(*Hs)
+    return tensor(*Hs, composite=composite)
 
 
 def rx(theta: ArrayLike) -> QArray:
@@ -962,7 +1044,7 @@ def rx(theta: ArrayLike) -> QArray:
         theta (array-like of shape (...)): Rotation angle $\theta$ in radians.
 
     Returns:
-        (qarray of shape (2, 2)): $R_x(\theta)$ gate.
+        (qarray of shape (..., 2, 2)): $R_x(\theta)$ gate, always in `dq.dense` layout.
 
     Examples:
         >>> dq.rx(jnp.pi)
@@ -995,7 +1077,7 @@ def ry(theta: ArrayLike) -> QArray:
         theta (array-like of shape (...)): Rotation angle $\theta$ in radians.
 
     Returns:
-        (qarray of shape (2, 2)): $R_y(\theta)$ gate.
+        (qarray of shape (..., 2, 2)): $R_y(\theta)$ gate, always in `dq.dense` layout.
 
     Examples:
         >>> dq.ry(jnp.pi)
@@ -1028,7 +1110,7 @@ def rz(theta: ArrayLike) -> QArray:
         theta (array-like of shape (...)): Rotation angle $\theta$ in radians.
 
     Returns:
-        (qarray of shape (2, 2)): $R_z(\theta)$ gate.
+        (qarray of shape (..., 2, 2)): $R_z(\theta)$ gate, always in `dq.dense` layout.
 
     Examples:
         >>> dq.rz(jnp.pi)
@@ -1054,7 +1136,7 @@ def sgate() -> QArray:
     It is defined by $\text{S} = \begin{pmatrix} 1 & 0 \\ 0 & i \end{pmatrix}$.
 
     Returns:
-        (qarray of shape (2, 2)): $\text{S}$ gate.
+        (qarray of shape (2, 2)): $\text{S}$ gate, always in `dq.dense` layout.
 
     Examples:
         >>> dq.sgate()
@@ -1073,7 +1155,7 @@ def tgate() -> QArray:
     $\text{T} = \begin{pmatrix} 1 & 0 \\ 0 & e^{i\frac{\pi}{4}} \end{pmatrix}$.
 
     Returns:
-        (qarray of shape (2, 2)): $\text{T}$ gate.
+        (qarray of shape (2, 2)): $\text{T}$ gate, always in `dq.dense` layout.
 
     Examples:
         >>> dq.tgate()
@@ -1099,7 +1181,7 @@ def cnot() -> QArray:
     $$
 
     Returns:
-        (qarray of shape (4, 4)): $\text{CNOT}$ gate.
+        (qarray of shape (4, 4)): $\text{CNOT}$ gate, always in `dq.dense` layout.
 
     Examples:
         >>> dq.cnot()
@@ -1133,7 +1215,7 @@ def toffoli() -> QArray:
     $$
 
     Returns:
-        (qarray of shape (8, 8)): $\text{Toffoli}$ gate.
+        (qarray of shape (8, 8)): $\text{Toffoli}$ gate, always in `dq.dense` layout.
 
     Examples:
         >>> dq.toffoli()
