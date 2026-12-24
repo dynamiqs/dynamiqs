@@ -26,7 +26,7 @@ from ...time_qarray import TimeQArray
 
 def frame_diagonal(H: TimeQArray, t0: Scalar) -> Array:
     """Returns the real diagonal of `H(t0)`."""
-    data = cast(MaterializedQArray, H(t0)).data
+    data = H(t0)._materialize().data
     if isinstance(data, SparseDIADataArray) and 0 in data.offsets:
         return data.diags[..., data.offsets.index(0), :].real
     return jnp.diagonal(data.to_jax(), axis1=-2, axis2=-1).real

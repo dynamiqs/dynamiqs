@@ -597,7 +597,9 @@ class MESolveDiffraxIntegrator(
         fused = self._are_operators_sparsedia()
 
         def vector_field(t, y, _):  # noqa: ANN001, ANN202
-            L, H = self.L(t), self.H(t)
+            # the phases of the frame are not a tensor product: a composite operator
+            # becomes a full matrix
+            L, H = [_L._materialize() for _L in self.L(t)], self.H(t)._materialize()
             half_LdL = 0.5 * sum([_L.dag() @ _L for _L in L])
             operators = [-1j * H - half_LdL, 1j * H - half_LdL, *L]
             shifts = [1j, -1j, *[0.0] * len(L)]
@@ -629,7 +631,10 @@ class MESolveDiffraxIntegrator(
         if not (backend == 'gpu' or fused_on_cpu):
             return False
         t = self.ts[0]
-        data = [getattr(x, 'data', None) for x in [self.H(t), *self.L(t)]]
+        operators = [self.H(t), *self.L(t)]
+        if self.options.interaction_picture:
+            operators = [x._materialize() for x in operators]
+        data = [getattr(x, 'data', None) for x in operators]
         return all(isinstance(x, SparseDIADataArray) for x in data) and isinstance(
             getattr(self.y0, 'data', None), DenseDataArray
         )

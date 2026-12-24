@@ -188,8 +188,9 @@ def mesolve(
             `rtol` and `atol`, which can be less accurate than a solve limited by
             stability. It can take more steps if the diagonal changes in time, or in
             single precision at tight tolerances, where the round-off of the phase
-            grows with time. Only supported for the methods `Tsit5`, `Dopri5` and
-            `Dopri8`, with `vectorized=False`. Defaults to `False`.
+            grows with time. Composite operators are converted to full matrices.
+            Only supported for the methods `Tsit5`, `Dopri5` and `Dopri8`, with
+            `vectorized=False`. Defaults to `False`.
 
     Examples:
         >>> n = 16
