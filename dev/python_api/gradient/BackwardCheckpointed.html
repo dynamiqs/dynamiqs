@@ -8247,6 +8247,16 @@ Try using <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc 
 something you need.</p>
 </details>  
 
+<details class="warning"  open >
+  <summary>Warning</summary>
+  <p>With an explicit adaptive method, e.g.
+<a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Tsit5&lt;/span&gt;" href="../method/Tsit5.html#dynamiqs.method.Tsit5"><code>dq.method.Tsit5</code></a>, the reverse-mode gradient can
+overflow to NaN, most often in single precision and in a large Hilbert space.
+See the "NaN gradients in reverse mode" section of the
+<a href="../../documentation/basics/computing-gradients.html">Computing gradients</a>
+tutorial for the cause and the alternatives.</p>
+</details>  
+
 <details class="note"  open >
   <summary>Note</summary>
   <p>For Diffrax-based methods, this falls back to the

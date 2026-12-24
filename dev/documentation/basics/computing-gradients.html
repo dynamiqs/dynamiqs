@@ -1130,6 +1130,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#nan-gradients-in-reverse-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        NaN gradients in reverse mode
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#differentiating-with-respect-to-a-pulse" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8317,6 +8328,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#nan-gradients-in-reverse-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        NaN gradients in reverse mode
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#differentiating-with-respect-to-a-pulse" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8538,6 +8560,16 @@ $$</p>
 </table>
 <p><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.steadystate&lt;/span&gt;" href="../../python_api/integrators/steadystate.html#dynamiqs.integrators.steadystate"><code>dq.steadystate()</code></a> is an exception. Its default method, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.TimeEvolution&lt;/span&gt;" href="../../python_api/method/TimeEvolution.html#dynamiqs.method.TimeEvolution"><code>TimeEvolution</code></a>, only supports <code>dq.gradient.Forward</code>, and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.LyapunovGMRES&lt;/span&gt;" href="../../python_api/method/LyapunovGMRES.html#dynamiqs.method.LyapunovGMRES"><code>LyapunovGMRES</code></a> uses a fifth option, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.gradient.Implicit&lt;/span&gt;" href="../../python_api/gradient/Implicit.html#dynamiqs.gradient.Implicit"><code>dq.gradient.Implicit</code></a>, which differentiates the equation satisfied by the steady state instead of the iterations that reached it, see the <a href="steady-states.html#computing-gradients">Steady states</a> tutorial.</p>
 <p>Passing an unsupported option raises an error that lists the supported ones. The Monte Carlo methods <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.JumpMonteCarlo&lt;/span&gt;" href="../../python_api/method/JumpMonteCarlo.html#dynamiqs.method.JumpMonteCarlo"><code>JumpMonteCarlo</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.DiffusiveMonteCarlo&lt;/span&gt;" href="../../python_api/method/DiffusiveMonteCarlo.html#dynamiqs.method.DiffusiveMonteCarlo"><code>DiffusiveMonteCarlo</code></a> support the options of the method they use to sample trajectories. For the methods of the stochastic solvers, refer to the "Supported gradients" section of each method's documentation.</p>
+<h2 id="nan-gradients-in-reverse-mode">NaN gradients in reverse mode</h2>
+<p>With an explicit adaptive method (<a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Tsit5&lt;/span&gt;" href="../../python_api/method/Tsit5.html#dynamiqs.method.Tsit5"><code>Tsit5</code></a>, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Dopri5&lt;/span&gt;" href="../../python_api/method/Dopri5.html#dynamiqs.method.Dopri5"><code>Dopri5</code></a> or <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Dopri8&lt;/span&gt;" href="../../python_api/method/Dopri8.html#dynamiqs.method.Dopri8"><code>Dopri8</code></a>), a reverse-mode gradient can be NaN while the simulation itself, and its forward-mode gradient, are accurate. This typically happens in a large Hilbert space, for a Hamiltonian with widely spread energies (e.g. a Kerr oscillator) and a state that only populates the lowest levels.</p>
+<p>The solver chooses its steps from the error on the state. As long as the fast-oscillating components of the state are empty, it takes steps that are much too long for them, i.e. outside of the stability region of the method. This has no effect on the state, but the backward pass goes through the same steps, and each one multiplies the fast components of the backpropagated quantity by a large factor. They grow exponentially with the number of steps, until they overflow. This happens above <span class="arithmatex">\(10^{38}\)</span> in single precision and <span class="arithmatex">\(10^{308}\)</span> in double precision.</p>
+<p>Changing the tolerances does not reliably avoid this. Instead, use one of the following:</p>
+<ul>
+<li><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Expm&lt;/span&gt;" href="../../python_api/method/Expm.html#dynamiqs.method.Expm"><code>dq.method.Expm</code></a> if the Hamiltonian and the jump operators are constant or piecewise constant, and the Hilbert space is small enough to compute matrix exponentials,</li>
+<li>an implicit method, e.g. <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.method.Kvaerno5&lt;/span&gt;" href="../../python_api/method/Kvaerno5.html#dynamiqs.method.Kvaerno5"><code>dq.method.Kvaerno5</code></a>, whose steps do not amplify the fast components,</li>
+<li>forward mode, with <a href="https://docs.jax.dev/en/latest/_autosummary/jax.jacfwd.html"><code>jax.jacfwd()</code></a> and <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;dq.gradient.Forward&lt;/span&gt;" href="../../python_api/gradient/Forward.html#dynamiqs.gradient.Forward"><code>dq.gradient.Forward</code></a>, if there are only a few parameters,</li>
+<li>double precision, with <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.set_precision&lt;/span&gt;" href="../../python_api/utils/global_settings/set_precision.html#dynamiqs.utils.global_settings.set_precision"><code>dq.set_precision('double')</code></a>, which overflows much later.</li>
+</ul>
 <h2 id="differentiating-with-respect-to-a-pulse">Differentiating with respect to a pulse</h2>
 <p>Time-dependent operators are differentiable with respect to their parameters too, see the <a href="time-dependent-operators.html">Time-dependent operators</a> tutorial to define them. A common case is a control pulse discretized as a piecewise constant function with <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;dq.pwc&lt;/span&gt;" href="../../python_api/time_qarray/pwc.html#dynamiqs.time_qarray.pwc"><code>dq.pwc()</code></a>, whose amplitudes are differentiated with respect to.</p>
 <p>Let us drive the same qubit with <span class="arithmatex">\(H(t) = \frac{u(t)}{2}\sigma_x\)</span>, where <span class="arithmatex">\(u(t)=u_k\)</span> on the time interval <span class="arithmatex">\([t_k, t_{k+1}[\)</span> of duration <span class="arithmatex">\(\Delta t\)</span>. The Hamiltonian commutes with itself at all times, so the qubit rotates by the total pulse area <span class="arithmatex">\(\theta=\sum_k u_k\Delta t\)</span>, and <span class="arithmatex">\(\braket{\sigma_z}(T) = \cos\theta\)</span>. The gradient with respect to each amplitude is thus <span class="arithmatex">\(\partial\braket{\sigma_z}(T)/\partial u_k = -\Delta t\sin\theta\)</span>:</p>
