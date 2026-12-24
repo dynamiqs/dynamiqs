@@ -87,7 +87,9 @@ def _devices(x: Array) -> int:
     return mesh.size // math.prod(mesh.shape[axis] for axis in mesh.manual_axes)
 
 
-def odd_sized(fn: Callable, *xs: Array, min_size: int = 0) -> tuple[Array, ...]:
+def odd_sized(
+    fn: Callable, *xs: Array, odd_tangents: bool = False
+) -> tuple[Array, ...]:
     # fn(*xs) for an elementwise fn of arrays of one shape that returns a tuple of
     # arrays of that shape, with its outputs written out flattened to an odd number of
     # elements. XLA unrolls an elementwise GPU kernel by gcd(number of elements, 4),
@@ -95,19 +97,17 @@ def odd_sized(fn: Callable, *xs: Array, min_size: int = 0) -> tuple[Array, ...]:
     # its input at many offsets (the fused DIA Lindbladian) and combine it into the
     # next stage input were 1.5-3x slower on an A100 (openxla/xla#50467). The barrier
     # keeps XLA from slicing the outputs back to their shape before writing them.
-    # Under vmap, the whole batch is flattened, for an odd number of elements at any
-    # batch size; a batch sharded across devices is then no longer split evenly, and
-    # XLA moves data between them. Arrays with fewer than `min_size` elements are
-    # fn(*xs), unless their whole batch reaches that size and is on one device. The
-    # tangents are those of fn.
-    size = xs[0].size
+    # Under vmap, XLA's kernels cover the whole batch, so the whole batch is flattened.
+    # Arrays with fewer than `MIN_SIZE_ODD` elements, counting the whole batch, are
+    # fn(*xs), and so are arrays split across devices: flattened, they would no longer
+    # split evenly, and XLA would move data between the devices.
+    # The tangents are those of fn. With `odd_tangents`, for a linear fn, they are
+    # written out in the same way: `jax.jacfwd` evaluates all of them in one kernel.
+    # `custom_vmap` has no transpose rule, so this is for forward mode only.
 
     @jax.custom_batching.custom_vmap
     def odd(*xs: Array) -> tuple[Array, ...]:
-        # xs: the whole batch under vmap
-        if size < min_size and (
-            xs[0].size < min_size or any(_devices(x) > 1 for x in xs)
-        ):
+        if xs[0].size < MIN_SIZE_ODD or any(_devices(x) > 1 for x in xs):
             return fn(*xs)
         out = jax.lax.optimization_barrier(fn(*map(flatten_odd, xs)))
         return tuple(x[: xs[0].size].reshape(xs[0].shape) for x in out)
@@ -129,6 +129,8 @@ def odd_sized(fn: Callable, *xs: Array, min_size: int = 0) -> tuple[Array, ...]:
 
     @odd_jvp.defjvp
     def _(primals: tuple, tangents: tuple) -> tuple:
+        if odd_tangents:
+            return odd_jvp(*primals), odd_jvp(*tangents)
         return odd_jvp(*primals), jax.jvp(fn, primals, tangents)[1]
 
     return odd_jvp(*xs)

@@ -9,7 +9,6 @@ from equinox import EquinoxRuntimeError
 
 import dynamiqs as dq
 from dynamiqs import _utils
-from dynamiqs.qarrays import sparsedia_primitives
 from dynamiqs.qarrays.dense_dataarray import DenseDataArray
 from dynamiqs.qarrays.materialized_qarray import MaterializedQArray
 from dynamiqs.qarrays.sparsedia_dataarray import SparseDIADataArray
@@ -300,7 +299,7 @@ class TestSparseDIAQArray:
         # when it is large, which has its own batching and differentiation rules: CI
         # forces that path
         monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
-        monkeypatch.setattr(sparsedia_primitives, 'MIN_SIZE_ODD', 0)
+        monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 0)
         sizes = []
         flatten_odd = _utils.flatten_odd
 
