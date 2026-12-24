@@ -1208,8 +1208,9 @@ def entropy_relative(rho: QArrayLike, sigma: QArrayLike) -> Array:
 
     Warning:
         Eigenvalues below $n\epsilon$ are treated as null, with $\epsilon$ the machine
-        precision of the data type. The result is infinite if the weight of $\rho$
-        outside the support of $\sigma$ exceeds the same threshold.
+        precision of the data type, except for a diagonal matrix, whose eigenvalues are
+        exact. The result is infinite if the weight of $\rho$ outside the support of
+        $\sigma$ exceeds $n\epsilon$.
 
     Examples:
         State with respect to itself:
@@ -1265,25 +1266,31 @@ def entropy_relative(rho: QArrayLike, sigma: QArrayLike) -> Array:
     P = jnp.abs(rvecs.mT @ svecs.conj()) ** 2  # shape (..., n, n)
 
     # a null eigenvalue comes out of the eigensolver as a rounding error of either
-    # sign, so the supports of rho and sigma are defined up to a tolerance. Null
+    # sign, so the supports of rho and sigma are defined up to a tolerance. The
+    # eigenvalues of a diagonal matrix have no rounding error, and can be small. Null
     # eigenvalues are replaced by 1 before the log, which keeps the gradient finite.
     tol = rvals.shape[-1] * jnp.finfo(rvals.dtype).eps
-    rpos = rvals > tol
-    snull = svals <= tol
-    nrvals = jnp.where(rpos, rvals, 1)
+    rnull = rvals <= jnp.where(_isdiag(rho.to_jax()), 0, tol)[..., None]
+    snull = svals <= jnp.where(_isdiag(sigma.to_jax()), 0, tol)[..., None]
+    nrvals = jnp.where(rnull, 1, rvals)
     nsvals = jnp.where(snull, 1, svals)
 
     # E_i = Σ_j P_{ij} log s_j, summed over the support of sigma
     E = (P * jnp.log(nsvals)[..., None, :]).sum(-1)  # shape (..., n)
 
     # S = Σ_i r_i (log r_i - E_i), summed over the support of rho
-    S = jnp.where(rpos, nrvals * (jnp.log(nrvals) - E), 0).sum(-1)  # shape (...)
+    S = jnp.where(rnull, 0, nrvals * (jnp.log(nrvals) - E)).sum(-1)  # shape (...)
 
     # weight of rho outside the support of sigma: Σ_i r_i Σ_{j, s_j = 0} P_{ij}
     outside = (P * snull[..., None, :]).sum(-1)  # shape (..., n)
-    weight = jnp.where(rpos, rvals * outside, 0).sum(-1)  # shape (...)
+    weight = jnp.where(rnull, 0, rvals * outside).sum(-1)  # shape (...)
 
     return jnp.where(weight > tol, jnp.inf, S)
+
+
+def _isdiag(x: Array) -> Array:
+    # whether each matrix of a batch is diagonal
+    return ((x == 0) | jnp.eye(x.shape[-1], dtype=bool)).all((-2, -1))
 
 
 def bloch_coordinates(x: QArrayLike) -> Array:
