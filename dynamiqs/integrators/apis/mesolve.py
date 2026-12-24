@@ -354,6 +354,14 @@ def _mesolve(
     # === check gradient is supported
     method.assert_supports_gradient(gradient)
 
+    # `tr(E @ rho)` reads the full matrix of a composite `E`: build it once. Building it
+    # at each save time can give wrong values on an A100 with JAX 0.11.0 (an XLA bug).
+    # The other methods apply `E` to kets, which is faster in composite form.
+    if exp_ops is not None and not isinstance(
+        method, LowRank | JumpMonteCarlo | DiffusiveMonteCarlo
+    ):
+        exp_ops = [E._materialize() for E in exp_ops]
+
     # === init integrator
     integrator = integrator_constructor(
         ts=tsave,
