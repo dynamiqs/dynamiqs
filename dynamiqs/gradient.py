@@ -31,6 +31,14 @@ class Direct(Gradient):
     With this option, the gradient is computed by automatically differentiating
     through the internals of the solver.
 
+    Warning:
+        With an explicit adaptive method, e.g.
+        [`dq.method.Tsit5`][dynamiqs.method.Tsit5], the reverse-mode gradient can
+        overflow to NaN, most often in single precision and in a large Hilbert space.
+        See the "NaN gradients in reverse mode" section of the
+        [Computing gradients](../../documentation/basics/computing-gradients.md)
+        tutorial for the cause and the alternatives.
+
     Note:
         For Diffrax-based methods, this falls back to the
         [`diffrax.DirectAdjoint`](https://docs.kidger.site/diffrax/api/adjoints/#diffrax.DirectAdjoint)
@@ -78,6 +86,14 @@ class BackwardCheckpointed(Gradient):
         [`jax.jvp`](https://docs.jax.dev/en/latest/_autosummary/jax.jvp.html)).
         Try using [`dq.gradient.Direct`][dynamiqs.gradient.Direct] if that is
         something you need.
+
+    Warning:
+        With an explicit adaptive method, e.g.
+        [`dq.method.Tsit5`][dynamiqs.method.Tsit5], the reverse-mode gradient can
+        overflow to NaN, most often in single precision and in a large Hilbert space.
+        See the "NaN gradients in reverse mode" section of the
+        [Computing gradients](../../documentation/basics/computing-gradients.md)
+        tutorial for the cause and the alternatives.
 
     Note:
         For Diffrax-based methods, this falls back to the
