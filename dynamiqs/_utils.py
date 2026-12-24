@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from typing import Any, TypeGuard, get_args
 
@@ -80,13 +79,6 @@ def flatten_odd(x: Array) -> Array:
     return jnp.pad(x, (0, 1 - x.size % 2))
 
 
-def _devices(x: Array) -> int:
-    # the number of devices x is split across, as traced (the mesh of its sharding,
-    # without the axes a `shard_map` body is local to)
-    mesh = jax.typeof(x).sharding.mesh
-    return mesh.size // math.prod(mesh.shape[axis] for axis in mesh.manual_axes)
-
-
 def odd_sized(
     fn: Callable, *xs: Array, odd_tangents: bool = False
 ) -> tuple[Array, ...]:
@@ -99,15 +91,21 @@ def odd_sized(
     # keeps XLA from slicing the outputs back to their shape before writing them.
     # Under vmap, XLA's kernels cover the whole batch, so the whole batch is flattened.
     # Arrays with fewer than `MIN_SIZE_ODD` elements, counting the whole batch, are
-    # fn(*xs), and so are arrays split across devices: flattened, they would no longer
-    # split evenly, and XLA would move data between the devices.
+    # fn(*xs). So are batches of smaller arrays on a machine with several devices: a
+    # batch split across them would no longer split evenly once flattened, and XLA
+    # would move data between them. The split may only be set after tracing (by
+    # `in_shardings` of `jax.jit`), so it cannot be read from the arrays.
     # The tangents are those of fn. With `odd_tangents`, for a linear fn, they are
     # written out in the same way: `jax.jacfwd` evaluates all of them in one kernel.
     # `custom_vmap` has no transpose rule, so this is for forward mode only.
+    size = xs[0].size  # of one batch element under vmap
 
     @jax.custom_batching.custom_vmap
     def odd(*xs: Array) -> tuple[Array, ...]:
-        if xs[0].size < MIN_SIZE_ODD or any(_devices(x) > 1 for x in xs):
+        # xs: the whole batch under vmap
+        if size < MIN_SIZE_ODD and (
+            xs[0].size < MIN_SIZE_ODD or jax.device_count() > 1
+        ):
             return fn(*xs)
         out = jax.lax.optimization_barrier(fn(*map(flatten_odd, xs)))
         return tuple(x[: xs[0].size].reshape(xs[0].shape) for x in out)

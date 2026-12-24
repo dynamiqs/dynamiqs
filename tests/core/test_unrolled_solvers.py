@@ -195,15 +195,26 @@ def test_odd_sized_stages_count_the_batch(monkeypatch):
     # cover, is large: here a state of 64 elements alone stays below the size, a batch
     # of 2 x 2 under nested vmaps (as cartesian batching) reaches it
     monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
+    monkeypatch.setattr(jax, 'device_count', lambda: 1)
     monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 4 * 8 * 8)
 
     def odd_sized(fn, *args):
+        jax.clear_caches()
         jaxpr = str(jax.make_jaxpr(fn)(*args))
+        jax.clear_caches()
         return 'optimization_barrier' in jaxpr
 
     assert not odd_sized(_solve(), 1.3)
+    batched_solve = jax.vmap(jax.vmap(_solve()))
     amplitudes = jnp.array([[1.3, 0.4], [0.9, 1.1]])
-    assert odd_sized(jax.vmap(jax.vmap(_solve())), amplitudes)
+    assert odd_sized(batched_solve, amplitudes)
+    # with several devices, the batch may be split across them without it showing
+    # when tracing (`in_shardings` of `jax.jit`): it keeps its shape
+    monkeypatch.setattr(jax, 'device_count', lambda: 2)
+    assert not odd_sized(batched_solve, amplitudes)
+    # large states are still written out with an odd size
+    monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 8 * 8)
+    assert odd_sized(batched_solve, amplitudes)
 
 
 @pytest.mark.run(order=TEST_LONG)
@@ -213,6 +224,7 @@ def test_odd_sized_tangents_match(monkeypatch):
     # elements when a batch of them is large: forced here on 2 tangents of a state of
     # 64 elements, the Jacobian is unchanged
     monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
+    monkeypatch.setattr(jax, 'device_count', lambda: 1)
 
     def run():
         # the Jacobian, and whether its program writes arrays out with an odd size
@@ -228,24 +240,6 @@ def test_odd_sized_tangents_match(monkeypatch):
     assert not odd
     assert odd_tangents
     assert jnp.allclose(jacobian_odd, jacobian, rtol=1e-12)
-
-
-@pytest.mark.run(order=TEST_INSTANT)
-def test_odd_sized_keeps_sharded_batch(monkeypatch):
-    # a batch of small states is written out with an odd size only on one device:
-    # flattened, a batch split across devices would no longer be split evenly
-    monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 100)
-    shd = jax.sharding
-    mesh = shd.AbstractMesh((2,), ('batch',), axis_types=(shd.AxisType.Auto,))
-    sharding = shd.NamedSharding(mesh, shd.PartitionSpec('batch'))
-    stage = jax.vmap(lambda x: _utils.odd_sized(lambda x: (2 * x,), x))
-
-    def odd(**kwargs):
-        batch = jax.ShapeDtypeStruct((4, 8, 8), jnp.complex64, **kwargs)
-        return 'optimization_barrier' in str(jax.make_jaxpr(stage)(batch))
-
-    assert odd()
-    assert not odd(sharding=sharding)
 
 
 @pytest.mark.run(order=TEST_LONG)
