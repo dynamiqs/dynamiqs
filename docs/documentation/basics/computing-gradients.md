@@ -116,6 +116,19 @@ When `gradient` is not specified, a method-dependent default is used. The follow
 
 Passing an unsupported option raises an error that lists the supported ones. The Monte Carlo methods [`JumpMonteCarlo`][dynamiqs.method.JumpMonteCarlo] and [`DiffusiveMonteCarlo`][dynamiqs.method.DiffusiveMonteCarlo] support the options of the method they use to sample trajectories. For the methods of the stochastic solvers, refer to the "Supported gradients" section of each method's documentation.
 
+## NaN gradients in reverse mode
+
+With an explicit adaptive method ([`Tsit5`][dynamiqs.method.Tsit5], [`Dopri5`][dynamiqs.method.Dopri5] or [`Dopri8`][dynamiqs.method.Dopri8]), a reverse-mode gradient can be NaN while the simulation itself, and its forward-mode gradient, are accurate. This typically happens in a large Hilbert space, for a Hamiltonian with widely spread energies (e.g. a Kerr oscillator) and a state that only populates the lowest levels.
+
+The solver chooses its steps from the error on the state. As long as the fast-oscillating components of the state are empty, it takes steps that are much too long for them, i.e. outside of the stability region of the method. This has no effect on the state, but the backward pass goes through the same steps, and each one multiplies the fast components of the backpropagated quantity by a large factor. They grow exponentially with the number of steps, until they overflow. This happens above $10^{38}$ in single precision and $10^{308}$ in double precision.
+
+Changing the tolerances does not reliably avoid this. Instead, use one of the following:
+
+- [`dq.method.Expm`][dynamiqs.method.Expm] if the Hamiltonian and the jump operators are constant or piecewise constant, and the Hilbert space is small enough to compute matrix exponentials,
+- an implicit method, e.g. [`dq.method.Kvaerno5`][dynamiqs.method.Kvaerno5], whose steps do not amplify the fast components,
+- forward mode, with [`jax.jacfwd()`](https://docs.jax.dev/en/latest/_autosummary/jax.jacfwd.html) and [`dq.gradient.Forward`][dynamiqs.gradient.Forward], if there are only a few parameters,
+- double precision, with [`dq.set_precision('double')`][dynamiqs.set_precision], which overflows much later.
+
 ## Differentiating with respect to a pulse
 
 Time-dependent operators are differentiable with respect to their parameters too, see the [Time-dependent operators](time-dependent-operators.md) tutorial to define them. A common case is a control pulse discretized as a piecewise constant function with [`dq.pwc()`][dynamiqs.pwc], whose amplitudes are differentiated with respect to.
