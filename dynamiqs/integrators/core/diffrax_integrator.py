@@ -322,10 +322,9 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
             # ends one ULP before such a jump, and the later save times move onto this
             # end. This also avoids the steps Diffrax rejects before such a jump (74
             # steps against 16 on a two-bin pwc ending at the last save time).
-            # To remove once Diffrax fixes both: the strict xfail
-            # `test_diffrax_saves_at_jump_at_t1` then fails. Raise the `diffrax` lower
-            # bound, then remove this block, its counterpart in `event_integrator.py`
-            # and that test.
+            # To remove once Diffrax fixes both: move the `diffrax` pin to that release.
+            # The strict xfail `test_diffrax_saves_at_jump_at_t1` then fails: remove
+            # this block, its counterpart in `event_integrator.py` and that test.
             if not self.fixed_step and self.discontinuity_ts.size > 0:
                 jump_ts = self.discontinuity_ts
                 # `prevbefore` needs a float, and the save times can be integers
