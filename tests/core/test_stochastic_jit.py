@@ -92,7 +92,8 @@ def test_chunk_nsteps(monkeypatch):
     method = EulerJump(dt=dt)
     chunk_nsteps = lambda ts: set_chunk_nsteps(Options(), ts, method).chunk_nsteps
     tsave = dt * np.array([0, 100, 300])
-    assert chunk_nsteps(tsave) == 1  # CPU
+    monkeypatch.setattr(jax, 'default_backend', lambda: 'cpu')
+    assert chunk_nsteps(tsave) == 1
 
     monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
     assert chunk_nsteps(tsave) == 100
