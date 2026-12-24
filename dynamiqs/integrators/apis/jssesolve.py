@@ -29,6 +29,7 @@ from .._utils import (
 from ..core.event_integrator import jssesolve_event_integrator_constructor
 from ..core.fixed_step_stochastic_integrator import (
     jssesolve_euler_jump_integrator_constructor,
+    set_chunk_nsteps,
 )
 
 
@@ -237,6 +238,7 @@ def jssesolve(
     _check_jssesolve_args(H, Ls, psi0, _exp_ops)
     check_options(options, 'jssesolve')
     options = options.initialise()
+    options = set_chunk_nsteps(options, tsave, method)
 
     tsave = jnp.asarray(tsave)
     tsave = check_times(tsave, 'tsave')
