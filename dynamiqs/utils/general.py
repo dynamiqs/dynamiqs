@@ -198,7 +198,12 @@ def signm(x: QArrayLike) -> QArray:
     $$
         \mathrm{sign}(A) = U\,\mathrm{diag}(\mathrm{sign}(\lambda_1),\dots,\mathrm{sign}(\lambda_n))\,U^\dagger,
     $$
-    where $\mathrm{sign}(x)$ is the sign of $x\in\R$.
+    where $\mathrm{sign}(x)$ is the sign of $x\in\R$, with $\mathrm{sign}(0)=0$.
+
+    Warning:
+        Eigenvalues below $4\sqrt{n}\epsilon\max_k|\lambda_k|$ are treated as null, with
+        $\epsilon$ the machine precision of the data type, except for a diagonal matrix,
+        whose eigenvalues are exact.
 
     Args:
         x (qarray-like of shape (..., n, n)): Square Hermitian matrix.
@@ -215,22 +220,26 @@ def signm(x: QArrayLike) -> QArray:
         QArray: shape=(2, 2), dims=(2,), dtype=complex64, layout=dense
         [[0.+0.j 1.+0.j]
          [1.+0.j 0.+0.j]]
-        >>> dq.position(3)
-        QArray: shape=(3, 3), dims=(3,), dtype=complex64, layout=dia, ndiags=2
-        [[    ⋅     0.5  +0.j     ⋅    ]
-         [0.5  +0.j     ⋅     0.707+0.j]
-         [    ⋅     0.707+0.j     ⋅    ]]
-        >>> dq.signm(dq.position(3))
-        QArray: shape=(3, 3), dims=(3,), dtype=complex64, layout=dense
-        [[-0.667+0.j  0.577+0.j  0.471+0.j]
-         [ 0.577+0.j  0.   +0.j  0.816+0.j]
-         [ 0.471+0.j  0.816+0.j -0.333+0.j]]
+        >>> dq.signm(dq.sigmaz() + dq.sigmax())
+        QArray: shape=(2, 2), dims=(2,), dtype=complex64, layout=dense
+        [[ 0.707+0.j  0.707+0.j]
+         [ 0.707+0.j -0.707+0.j]]
     """  # noqa: E501
     x = asqarray(x)
     x = check_hermitian(x, 'x')
     L, Q = x.asdense()._eigh()
-    array = (Q * jnp.sign(L)[..., None, :]) @ Q.conj().mT
+    # a null eigenvalue comes out of the eigensolver as a rounding error of either sign,
+    # except for a diagonal matrix, whose eigenvalues are exact
+    tol = 4 * L.shape[-1] ** 0.5 * jnp.finfo(L.dtype).eps * jnp.abs(L).max(-1)
+    tol = jnp.where(_isdiag(x.to_jax()), 0, tol)[..., None]
+    sign = jnp.where(jnp.abs(L) <= tol, 0, jnp.sign(L))
+    array = (Q * sign[..., None, :]) @ Q.conj().mT
     return asqarray(array, dims=x.dims)
+
+
+def _isdiag(x: Array) -> Array:
+    # whether each matrix of a batch is diagonal
+    return ((x == 0) | jnp.eye(x.shape[-1], dtype=bool)).all((-2, -1))
 
 
 def trace(x: QArrayLike) -> Array:
