@@ -1041,12 +1041,12 @@ class BatchedCallable(eqx.Module):
         return jax.eval_shape(self, 0.0).layout
 
     def reshape(self, *shape: int) -> BatchedCallable:
-        f = lambda t: self.f(t).reshape(*shape)
+        f = lambda t: self(t).reshape(*shape)
         return BatchedCallable(f)
 
     def broadcast_to(self, *shape: int) -> BatchedCallable:
         def f(t: RealScalarLike) -> Array | QArray:
-            res = self.f(t)
+            res = self(t)
             if isinstance(res, QArray):
                 return res.broadcast_to(*shape)
             else:
@@ -1055,12 +1055,12 @@ class BatchedCallable(eqx.Module):
         return BatchedCallable(f)
 
     def conj(self) -> BatchedCallable:
-        f = lambda t: self.f(t).conj()
+        f = lambda t: self(t).conj()
         return BatchedCallable(f)
 
     def squeeze(self, i: int) -> BatchedCallable:
         def f(t: RealScalarLike) -> Array | QArray:
-            res = self.f(t)
+            res = self(t)
             if isinstance(res, QArray):
                 return res.squeeze(i)
             return jnp.squeeze(res, i)
@@ -1068,8 +1068,8 @@ class BatchedCallable(eqx.Module):
         return BatchedCallable(f)
 
     def __add__(self, y: ScalarLike) -> BatchedCallable:
-        return BatchedCallable(lambda t: self.f(t) + y)
+        return BatchedCallable(lambda t: self(t) + y)
 
     def __mul__(self, y: ArrayLike) -> BatchedCallable:
-        f = lambda t: self.f(t) * y
+        f = lambda t: self(t) * y
         return BatchedCallable(f)
