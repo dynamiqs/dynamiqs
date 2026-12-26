@@ -63,15 +63,16 @@ def test_event_rejects_forward():
 
 @pytest.mark.run(order=TEST_LONG)
 def test_default_gradient_rejects_hessian():
-    # regression guard: the default first-order path (RecursiveCheckpointAdjoint, a
-    # custom_vjp) cannot be Hessian-differentiated; `HigherOrder` is what unlocks it.
+    # regression guard: with a save time inside the solve, the default first-order path
+    # saves in a checkpointed loop (a custom_vjp), which cannot be
+    # Hessian-differentiated; `HigherOrder` is what unlocks it.
     t = 0.7
 
     def loss(omega):
         result = dq.sesolve(
             0.5 * omega * dq.sigmax(),
             dq.fock(2, 0),
-            jnp.array([0.0, t]),
+            jnp.array([0.0, t / 2, t]),
             exp_ops=[dq.sigmaz()],
             method=Tsit5(rtol=1e-7, atol=1e-7),
             gradient=BackwardCheckpointed(),
