@@ -142,8 +142,8 @@ def test_expval_from_m_accepts_qarray():
 @pytest.mark.parametrize('condition', [1e3, 1e12])
 def test_cholesky_qr2_pseudoinverse(monkeypatch, backend, condition):
     # a = u s v, with b = a x0 + a residual orthogonal to the columns of a: the
-    # least-squares solution is x0 while a is well conditioned, and the pseudo-inverse
-    # stays finite when it is not (shifted Cholesky)
+    # least-squares solution is x0 while a is well conditioned, and a a^+ a = a still
+    # holds, with a larger error, when it is not (shifted Cholesky)
     monkeypatch.setattr(jax, 'default_backend', lambda: backend)
     n, rank = 300, 8
     keys = jax.random.split(jax.random.PRNGKey(0), 4)
@@ -151,9 +151,9 @@ def test_cholesky_qr2_pseudoinverse(monkeypatch, backend, condition):
     v, _ = jnp.linalg.qr(jax.random.normal(keys[1], (rank, rank), dtype=jnp.complex128))
     a = u @ jnp.diag(jnp.logspace(0, -jnp.log10(condition), rank)) @ v
     a_pseudoinverse = _cholesky_qr2_pseudoinverse(a)
-    assert jnp.all(jnp.isfinite(a_pseudoinverse))
+    atol = 1e-14 if condition < 1e7 else 1e-5
+    assert jnp.allclose(a @ (a_pseudoinverse @ a), a, rtol=0, atol=atol)
     if condition < 1e7:
-        assert jnp.allclose(a_pseudoinverse @ a, jnp.eye(rank), rtol=0, atol=1e-11)
         x0 = jax.random.normal(keys[2], (rank, 2), dtype=jnp.complex128)
         w = jax.random.normal(keys[3], (n, 2), dtype=jnp.complex128)
         b = a @ x0 + 1e-3 * (w - u @ (u.conj().T @ w))
@@ -169,3 +169,27 @@ def test_nan_eigh_raises(monkeypatch):
     method = LowRank(rank=2, ode_method=Tsit5(), key=jax.random.PRNGKey(0))
     with pytest.raises(RuntimeError, match='jax-ml/jax#32641'):
         dq.mesolve(H, [dq.destroy(4)], rho0, [0.0, 1.0], method=method)
+
+
+@pytest.mark.run(order=TEST_LONG)
+def test_joined_jump_operators(monkeypatch):
+    # on GPU, the actions of all jump operators are joined in one matrix: from |1>, the
+    # loss and the gain below take <n> to nth with the rate kappa
+    monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
+    jax.clear_caches()
+    n, kappa, nth = 16, 1.0, 0.2
+    a = dq.destroy(n)
+    jump_ops = [jnp.sqrt(kappa * (1 + nth)) * a, jnp.sqrt(kappa * nth) * a.dag()]
+    tsave = jnp.linspace(0.0, 1.0, 5)
+    result = dq.mesolve(
+        0 * a,
+        jump_ops,
+        dq.fock(n, 1),
+        tsave,
+        exp_ops=[a.dag() @ a],
+        method=LowRank(rank=n, key=jax.random.PRNGKey(0)),
+        progress_meter=False,
+    )
+    jax.clear_caches()
+    expected = nth + (1 - nth) * jnp.exp(-kappa * tsave)
+    assert jnp.allclose(result.expects[0].real, expected, atol=1e-4)

@@ -42,7 +42,7 @@ def _cholesky_qr2_pseudoinverse(A: Array) -> Array:
     # column-by-column reflections. Where a Cholesky factorization fails (cond(A)
     # above ~1e8, e.g. trial stages of a rejected step), the Gram matrix is shifted
     # as in shifted CholeskyQR (Fukaya et al., SIAM J. Sci. Comput. 42, A477, 2020),
-    # so that no NaN reaches the step-size controller.
+    # so that Q R = A still holds and no NaN reaches the step-size controller.
     n, rank = A.shape
     eye = jnp.eye(rank, dtype=A.dtype)
     unit_roundoff = jnp.finfo(A.dtype).eps / 2
@@ -58,8 +58,10 @@ def _cholesky_qr2_pseudoinverse(A: Array) -> Array:
     r1_inv = cholesky_r_inv(_gram(A))
     q1 = A @ r1_inv
     r2_inv = cholesky_r_inv(_gram(q1))
-    # Q = q1 r2^-1 and R = r2 r1
-    return r1_inv @ (r2_inv @ r2_inv.conj().T) @ q1.conj().T
+    # form Q before R^-1 Q^dag: with a shift, q1 is far from orthonormal, and the
+    # product r2^-1 r2^-dag would amplify the round-off
+    q = q1 @ r2_inv
+    return (r1_inv @ r2_inv) @ q.conj().T
 
 
 def _gram(A: Array) -> Array:
