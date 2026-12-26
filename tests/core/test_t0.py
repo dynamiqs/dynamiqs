@@ -31,6 +31,6 @@ def event_noclick(tsave, **kwargs):
 def test_t0(solve):
     # the solve starts at t0, before the first save time: <sz> = cos(2 (t - t0))
     tsave = jnp.array([0.5, 1.0])
-    expects = solve(tsave, exp_ops=[dq.sigmaz()], t0=0.2)
-    expected = jnp.cos(2 * (tsave - 0.2))
+    expects = solve(tsave, exp_ops=[dq.sigmaz()], t0=0)
+    expected = jnp.cos(2 * tsave)
     assert jnp.allclose(expects.real.squeeze(), expected, atol=1e-4)
