@@ -8,7 +8,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 from diffrax._custom_types import RealScalarLike
-from equinox.internal import while_loop
+from equinox.internal import prevbefore, while_loop
 from jax import Array
 from jaxtyping import PRNGKeyArray, PyTree, Scalar
 
@@ -134,6 +134,14 @@ class JSSESolveEventIntegrator(
         psiclick, tclick = solution.ys[1][0], solution.ts[1][0]
         click_occurred = solution.event_mask
         assert click_occurred is not None
+
+        # Diffrax ends a step one ULP before an operator jumps, but dates a click in
+        # this step one ULP after the jump. Date it at the end of the step: the click
+        # then uses the operators before the jump, and the next solve starts before the
+        # jump, so it saves a state at this time.
+        after_jump = jnp.any(prevbefore(tclick) == self.discontinuity_ts)
+        before_jump = prevbefore(prevbefore(tclick))
+        tclick = jnp.where(after_jump, before_jump, tclick)
 
         # Without a click, the solve can stop up to 2 ULP before t1, just before an
         # operator jumps (see `DiffraxIntegrator.diffeqsolve`): the time is still t1.
