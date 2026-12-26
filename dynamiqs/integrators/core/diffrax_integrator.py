@@ -326,14 +326,23 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
             # The strict xfail `test_diffrax_saves_at_jump_at_t1` then fails: remove
             # this block, its counterpart in `event_integrator.py` and that test.
             if not self.fixed_step and self.discontinuity_ts.size > 0:
-                jump_ts = self.discontinuity_ts
                 # `prevbefore` needs a float, and the save times can be integers
-                t1 = jnp.asarray(t1, jnp.result_type(t1, float))
-                t1_value = jax.lax.stop_gradient(t1)
-                at_end = (jump_ts >= eqxi.prevbefore(t1_value)) & (jump_ts <= t1_value)
-                # a solve that starts in the last ULP would otherwise end before t0
-                at_end = at_end & (jump_ts > t0)
-                end = jnp.min(jnp.where(at_end, eqxi.prevbefore(jump_ts), t1_value))
+                dtype = jnp.result_type(t1, self.discontinuity_ts, float)
+                t1 = jnp.asarray(t1, dtype)
+                jump_ts = jnp.asarray(self.discontinuity_ts, dtype)
+                jump_ts, start, t1_value = jax.lax.stop_gradient((jump_ts, t0, t1))
+                # Diffrax also moves a step that ends just before t1 onto t1, across a
+                # jump in between: end before the jumps of the last few ULP. Diffrax
+                # does so up to 100 ULP before t1, but the time after the new end is not
+                # integrated, so the window is kept short. A solve that starts in these
+                # last ULP must not end before t0.
+                window = t1_value - 8 * jnp.finfo(dtype).eps * jnp.abs(t1_value)
+                end = t1_value
+                # a second pass, for a jump at most one ULP before the new end
+                for _ in range(2):
+                    first = jnp.minimum(window, eqxi.prevbefore(end))
+                    at_end = (jump_ts >= first) & (jump_ts <= end) & (jump_ts > start)
+                    end = jnp.min(jnp.where(at_end, eqxi.prevbefore(jump_ts), end))
                 t1 = t1 + jax.lax.stop_gradient(end - t1)
                 is_sub = lambda x: isinstance(x, dx.SubSaveAt)
                 saveat = eqx.tree_at(
