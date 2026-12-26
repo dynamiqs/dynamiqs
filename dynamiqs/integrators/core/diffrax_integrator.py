@@ -460,12 +460,12 @@ def call_diffeqsolve(
 
     if save is None:
         save = lambda t, y: y  # noqa: ARG005
-    only_ends = event is None and len(ts) <= 2
+    only_ends = event is None and options.t0 is None and len(ts) <= 2
     saveat, restore = _saveat(ts, save, y0, only_ends=only_ends)
 
     # === run integrator
     solution = integrator.diffeqsolve(
-        ts[0], ts[-1], y0, saveat, event=event, dtmax=dtmax
+        integrator.t0, integrator.t1, y0, saveat, event=event, dtmax=dtmax
     )
     return eqx.tree_at(lambda s: s.ys, solution, restore(cast(tuple, solution.ys)))
 
