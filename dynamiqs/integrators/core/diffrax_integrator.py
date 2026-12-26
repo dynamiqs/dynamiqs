@@ -108,9 +108,8 @@ def _saveat(
     state), and the function that turns the saved values of a solution back into the
     outputs of `save` and the last state.
 
-    With `only_ends`, `ts` only has the start of the solve, or its start and its end:
-    the outputs are computed from `y0` and the last state. This is faster, because
-    Diffrax then does not have to look for save times in each step, with a loop.
+    With `only_ends`, `ts` only has the end of the solve, or its start and its end.
+    Diffrax then skips the loop that looks for save times in each step.
     """
     # On GPU, complex leaves are saved as (..., 2) arrays of real and imaginary parts.
     # Under vmap, Diffrax writes each saved value into its buffer with a scatter,
@@ -156,22 +155,15 @@ def _saveat(
         )
 
     subsaveat_a = dx.SubSaveAt(
-        ts=ts,
+        ts=None if only_ends else ts,
+        t0=only_ends and len(ts) == 2,
+        t1=only_ends,
         fn=lambda t, y, args: to_saved(save(t, y), complex_leaves[0]),  # noqa: ARG005
     )
     subsaveat_b = dx.SubSaveAt(
         t1=True,
         fn=lambda t, y, args: to_saved(y, complex_leaves[1]),  # noqa: ARG005
     )
-    if only_ends:
-
-        def restore_ends(ys: tuple) -> tuple[PyTree, PyTree]:
-            ylast = from_saved(ys[0], structures[1], complex_leaves[1])
-            ends = [y0, jtu.tree_map(lambda y: y[0], ylast)][-len(ts) :]
-            saved = [save(t, y) for t, y in zip(ts, ends, strict=True)]
-            return jtu.tree_map(lambda *x: jnp.stack(x), *saved), ylast
-
-        return dx.SaveAt(subs=[subsaveat_b]), restore_ends
     return dx.SaveAt(subs=[subsaveat_a, subsaveat_b]), restore
 
 

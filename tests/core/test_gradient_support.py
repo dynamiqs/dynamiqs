@@ -63,9 +63,9 @@ def test_event_rejects_forward():
 
 @pytest.mark.run(order=TEST_LONG)
 def test_default_gradient_rejects_hessian():
-    # regression guard: the default first-order path (RecursiveCheckpointAdjoint, a
-    # custom_vjp) cannot be Hessian-differentiated; `HigherOrder` is what unlocks it.
-    # The time inside the solve makes Diffrax save in its steps, in a checkpointed loop.
+    # regression guard: with a save time inside the solve, the default first-order path
+    # saves in a checkpointed loop (a custom_vjp), which cannot be
+    # Hessian-differentiated; `HigherOrder` is what unlocks it.
     t = 0.7
 
     def loss(omega):
