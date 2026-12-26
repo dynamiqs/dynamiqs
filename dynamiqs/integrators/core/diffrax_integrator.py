@@ -37,6 +37,7 @@ from ...options import Options
 from ...progress_meter import AbstractProgressMeter
 from ...progress_meter import to_diffrax as progress_meter_to_diffrax
 from ...qarrays.dense_dataarray import DenseDataArray
+from ...qarrays.qarray import QArray
 from ...qarrays.sparsedia_dataarray import SparseDIADataArray
 from ...result import MESolveResult, Result, SolveSaved, SteadyStateResult
 from ...utils.general import expect, lindbladian_sparsedia_terms
@@ -65,12 +66,37 @@ _INLINE = getattr(getattr(jax, 'Inline', None), 'JAX_LATE', True)
 # dimension): see `MESolveDiffraxIntegrator._are_operators_sparsedia`.
 _MIN_DIMENSION_FUSED_ON_CPU = 160
 
+# The dimension from which mesolve multiplies dense matrices as real ones on CPU: see
+# `_matmul`. Faster from this dimension with 4, 16 and 30 threads. Below it, batched
+# solves and forward gradients can be slower, because XLA uses the threads better for
+# small complex products.
+_MIN_DIMENSION_REAL_MATMUL = 320
+
 
 def _cpu_threads() -> int:
     # the number of threads of XLA's CPU backend, which follows the CPU affinity
     if hasattr(os, 'sched_getaffinity'):
         return len(os.sched_getaffinity(0))
     return os.cpu_count() or 1
+
+
+def _matmul(x: QArray, y: QArray) -> QArray:
+    # x @ y, for square matrices. On CPU, XLA multiplies complex matrices more slowly
+    # than real ones, so large dense matrices are multiplied as real matrices:
+    # [Re x, Im x] @ [[Re y, Im y], [-Im y, Re y]] = [Re xy, Im xy].
+    n = x.shape[-1]
+    data = [getattr(z, 'data', None) for z in (x, y)]
+    if (
+        jax.default_backend() != 'cpu'
+        or not all(isinstance(z, DenseDataArray) for z in data)
+        or n < _MIN_DIMENSION_REAL_MATMUL
+    ):
+        return x @ y
+    x_data, y_data = x.to_jax(), y.to_jax()
+    x_real = jnp.concatenate([x_data.real, x_data.imag], axis=-1)
+    y_data = jnp.concatenate([y_data, 1j * y_data], axis=-2)
+    xy = x_real @ jnp.concatenate([y_data.real, y_data.imag], axis=-1)
+    return replace(x, data=DenseDataArray(jax.lax.complex(xy[..., :n], xy[..., n:])))
 
 
 class FixedStepInfos(eqx.Module):
@@ -579,7 +605,8 @@ class MESolveDiffraxIntegrator(
         def vector_field_unvec_hermitian(t, y, _):  # noqa: ANN001, ANN202
             L, H = self.L(t), self.H(t)
             Hnh = -1j * H - 0.5 * sum([_L.dag() @ _L for _L in L])
-            tmp = Hnh @ y + 0.5 * sum([_L @ y @ _L.dag() for _L in L])
+            jump_term = sum([_matmul(_matmul(_L, y), _L.dag()) for _L in L])
+            tmp = _matmul(Hnh, y) + 0.5 * jump_term
             return tmp + tmp.dag()
 
         def vector_field_vec(t, y, _):  # noqa: ANN001, ANN202
