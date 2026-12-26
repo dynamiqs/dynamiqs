@@ -101,10 +101,16 @@ class AdaptiveStepInfos(eqx.Module):
         )
 
 
-def _saveat(ts: Array, save: Callable, y0: PyTree) -> tuple[dx.SaveAt, Callable]:
+def _saveat(
+    ts: Array, save: Callable, y0: PyTree, *, only_ends: bool = False
+) -> tuple[dx.SaveAt, Callable]:
     """Diffrax's SaveAt of dynamiqs (`save(t, y)` at each time of `ts`, and the last
     state), and the function that turns the saved values of a solution back into the
     outputs of `save` and the last state.
+
+    With `only_ends`, `ts` only has the start of the solve, or its start and its end:
+    the outputs are computed from `y0` and the last state. This is faster, because
+    Diffrax then does not have to look for save times in each step, with a loop.
     """
     # On GPU, complex leaves are saved as (..., 2) arrays of real and imaginary parts.
     # Under vmap, Diffrax writes each saved value into its buffer with a scatter,
@@ -157,6 +163,15 @@ def _saveat(ts: Array, save: Callable, y0: PyTree) -> tuple[dx.SaveAt, Callable]
         t1=True,
         fn=lambda t, y, args: to_saved(y, complex_leaves[1]),  # noqa: ARG005
     )
+    if only_ends:
+
+        def restore_ends(ys: tuple) -> tuple[PyTree, PyTree]:
+            ylast = from_saved(ys[0], structures[1], complex_leaves[1])
+            ends = [y0, jtu.tree_map(lambda y: y[0], ylast)][-len(ts) :]
+            saved = [save(t, y) for t, y in zip(ts, ends, strict=True)]
+            return jtu.tree_map(lambda *x: jnp.stack(x), *saved), ylast
+
+        return dx.SaveAt(subs=[subsaveat_b]), restore_ends
     return dx.SaveAt(subs=[subsaveat_a, subsaveat_b]), restore
 
 
@@ -379,7 +394,8 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
 
     def run(self) -> Result:
         # === prepare diffrax arguments: save the solution regularly, and the last state
-        saveat, restore = _saveat(self.ts, self.save, self.y0)
+        only_ends = self.options.t0 is None and len(self.ts) <= 2
+        saveat, restore = _saveat(self.ts, self.save, self.y0, only_ends=only_ends)
 
         # === solve differential equation
         solution = self.diffeqsolve(self.t0, self.t1, self.y0, saveat)
@@ -452,7 +468,8 @@ def call_diffeqsolve(
 
     if save is None:
         save = lambda t, y: y  # noqa: ARG005
-    saveat, restore = _saveat(ts, save, y0)
+    only_ends = event is None and len(ts) <= 2
+    saveat, restore = _saveat(ts, save, y0, only_ends=only_ends)
 
     # === run integrator
     solution = integrator.diffeqsolve(

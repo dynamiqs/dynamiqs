@@ -65,13 +65,14 @@ def test_event_rejects_forward():
 def test_default_gradient_rejects_hessian():
     # regression guard: the default first-order path (RecursiveCheckpointAdjoint, a
     # custom_vjp) cannot be Hessian-differentiated; `HigherOrder` is what unlocks it.
+    # The time inside the solve makes Diffrax save in its steps, in a checkpointed loop.
     t = 0.7
 
     def loss(omega):
         result = dq.sesolve(
             0.5 * omega * dq.sigmax(),
             dq.fock(2, 0),
-            jnp.array([0.0, t]),
+            jnp.array([0.0, t / 2, t]),
             exp_ops=[dq.sigmaz()],
             method=Tsit5(rtol=1e-7, atol=1e-7),
             gradient=BackwardCheckpointed(),
