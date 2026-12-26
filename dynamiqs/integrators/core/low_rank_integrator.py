@@ -34,31 +34,32 @@ from .interfaces import MEInterface, SolveInterface
 from .save_mixin import SolveSaveMixin
 
 
-def _cholesky_qr2(A: Array) -> tuple[Array, Array]:
-    # Reduced QR factorization of a tall A (n x r) by CholeskyQR2 (Yamamoto et al.,
-    # ETNA 44, 306, 2015): R from the Cholesky factorization of A^dag A and Q = A R^-1,
-    # repeated once on Q to make it orthonormal to round-off. As accurate as the
-    # Householder QR for cond(A) up to ~1e7, and made of matrix products instead of
+def _cholesky_qr2_pseudoinverse(A: Array) -> Array:
+    # Pseudo-inverse R^-1 Q^dag of a tall A = Q R (n x r), by CholeskyQR2 (Yamamoto et
+    # al., ETNA 44, 306, 2015): R from the Cholesky factorization of A^dag A and
+    # Q = A R^-1, repeated once on Q to make it orthonormal to round-off. As accurate as
+    # the Householder QR for cond(A) up to ~1e7, and made of matrix products instead of
     # column-by-column reflections. Where a Cholesky factorization fails (cond(A)
     # above ~1e8, e.g. trial stages of a rejected step), the Gram matrix is shifted
     # as in shifted CholeskyQR (Fukaya et al., SIAM J. Sci. Comput. 42, A477, 2020),
-    # so that Q R = A still holds and no NaN reaches the step-size controller.
+    # so that no NaN reaches the step-size controller.
     n, rank = A.shape
     eye = jnp.eye(rank, dtype=A.dtype)
     unit_roundoff = jnp.finfo(A.dtype).eps / 2
 
-    def cholesky_r(gram: Array) -> tuple[Array, Array]:
-        # upper-triangular R with R^dag R = gram, and R^-1
+    def cholesky_r_inv(gram: Array) -> Array:
+        # R^-1, with R upper triangular and R^dag R = gram
         shift = 11 * rank * (n + rank + 1) * unit_roundoff * jnp.trace(gram).real
         lower, shifted = jnp.linalg.cholesky(jnp.stack([gram, gram + shift * eye]))
         lower = jnp.where(jnp.all(jnp.isfinite(lower)), lower, shifted)
         lower_inv = jsp_linalg.solve_triangular(lower, eye, lower=True)
-        return lower.conj().T, lower_inv.conj().T
+        return lower_inv.conj().T
 
-    r1, r1_inv = cholesky_r(_gram(A))
+    r1_inv = cholesky_r_inv(_gram(A))
     q1 = A @ r1_inv
-    r2, r2_inv = cholesky_r(_gram(q1))
-    return q1 @ r2_inv, r2 @ r1
+    r2_inv = cholesky_r_inv(_gram(q1))
+    # Q = q1 r2^-1 and R = r2 r1
+    return r1_inv @ (r2_inv @ r2_inv.conj().T) @ q1.conj().T
 
 
 def _gram(A: Array) -> Array:
@@ -74,79 +75,38 @@ def _gram(A: Array) -> Array:
     return (blocks.conj().mT @ blocks).sum(0)
 
 
-def _qr_cache(A: Array) -> tuple[Array, Array]:
-    # Cache the QR factorization once per vector-field evaluation.
-    # We do this explicitly so that AD uses the JVP rule below instead of
-    # differentiating through the QR decomposition.
+def _qr_pseudoinverse(A: Array) -> Array:
+    # A^+ = R^-1 Q^dag, with A = Q R.
     # CholeskyQR2 needs cond(A) below ~1e8 in double precision, but ~3e3 in single
     # precision, less than the factors' (1/perturbation_scale = 1e5 at t0 by default)
     if A.dtype == jnp.complex128:
-        q, r = _cholesky_qr2(A)
-    else:
-        q, r = jnp.linalg.qr(A, mode='reduced')
-    q = jax.lax.stop_gradient(q)
-    r = jax.lax.stop_gradient(r)
-    return q, r
+        return _cholesky_qr2_pseudoinverse(A)
+    q, r = jnp.linalg.qr(A, mode='reduced')
+    r_inv = jsp_linalg.solve_triangular(r, jnp.eye(len(r), dtype=r.dtype))
+    return r_inv @ q.conj().T
 
 
-def _cholesky_cache(A: Array) -> Array:
-    # Precompute A^+ = (A^H A)^-1 A^H once per vector-field evaluation.
-    a_pseudoinverse = jsp_linalg.solve(A.conj().T @ A, A.conj().T, assume_a='pos')
-    return jax.lax.stop_gradient(a_pseudoinverse)
+def _cholesky_pseudoinverse(A: Array) -> Array:
+    # A^+ = (A^H A)^-1 A^H.
+    return jsp_linalg.solve(A.conj().T @ A, A.conj().T, assume_a='pos')
 
 
-def _qr_pseudoinverse_apply(cache: tuple[Array, Array], rhs: Array) -> Array:
-    q, r = cache
-    return jsp_linalg.solve_triangular(r, q.conj().T @ rhs, lower=False)
-
-
-def _qr_pseudoinverse_adjoint_apply(cache: tuple[Array, Array], rhs: Array) -> Array:
-    q, r = cache
-    # (A^+)^H rhs = Q (R^{-H} rhs), where A = Q R.
-    return q @ jsp_linalg.solve_triangular(r, rhs, trans='C', lower=False)
-
-
-# TODO: Extend these cached custom JVP rules to higher-order AD
+# TODO: Extend this cached custom JVP rule to higher-order AD
 @jax.custom_jvp
-def _qr_solve_cached(A: Array, cache: tuple[Array, Array], B: Array) -> Array:
-    del A
-    return _qr_pseudoinverse_apply(cache, B)
-
-
-@_qr_solve_cached.defjvp
-def _qr_solve_cached_jvp(
-    primals: tuple[Array, tuple[Array, Array], Array],
-    tangents: tuple[Array, tuple[Array, Array], Array],
-) -> tuple[Array, Array]:
-    A, cache, B = primals
-    dA, _cache_tangent, dB = tangents
-    solution = _qr_solve_cached(A, cache, B)
-    # Pseudoinverse JVP formula (independent columns):
-    # dX = A^+ (dB - dA X + (A^+)^H (dA^H (B - A X))).
-    residual = B - A @ solution
-    tangent_rhs = (
-        dB
-        - dA @ solution
-        + _qr_pseudoinverse_adjoint_apply(cache, dA.conj().T @ residual)
-    )
-    solution_tangent = _qr_pseudoinverse_apply(cache, tangent_rhs)
-    return solution, solution_tangent
-
-
-@jax.custom_jvp
-def _cholesky_solve_cached(A: Array, a_pseudoinverse: Array, B: Array) -> Array:
+def _solve_cached(A: Array, a_pseudoinverse: Array, B: Array) -> Array:
     del A
     return a_pseudoinverse @ B
 
 
-@_cholesky_solve_cached.defjvp
-def _cholesky_solve_cached_jvp(
+@_solve_cached.defjvp
+def _solve_cached_jvp(
     primals: tuple[Array, Array, Array], tangents: tuple[Array, Array, Array]
 ) -> tuple[Array, Array]:
     A, a_pseudoinverse, B = primals
     dA, _pseudoinverse_tangent, dB = tangents
-    solution = _cholesky_solve_cached(A, a_pseudoinverse, B)
-    # Same pseudoinverse formula as the QR path, but using cached A^+.
+    solution = _solve_cached(A, a_pseudoinverse, B)
+    # Pseudoinverse JVP formula (independent columns):
+    # dX = A^+ (dB - dA X + (A^+)^H (dA^H (B - A X))).
     residual = B - A @ solution
     tangent_rhs = (
         dB - dA @ solution + a_pseudoinverse.conj().T @ (dA.conj().T @ residual)
@@ -301,13 +261,11 @@ class MESolveLowRankIntegrator(
             rho0 = self.y0.todm().to_jax()
             m0 = initialize_m0_from_dm(rho0, self.method.rank, eps, self.method.key)
 
-        linear_solvers = {
-            LinearSolver.CHOLESKY: (_cholesky_cache, _cholesky_solve_cached),
-            LinearSolver.QR: (_qr_cache, _qr_solve_cached),
-        }
-        # Keep solver selection outside the ODE RHS loop while carrying both pieces
-        # required by the cached solve: (cache_builder, linsolve_with_cache).
-        solver_cache_builder, linsolve = linear_solvers[self.method.linear_solver]
+        # keep solver selection outside the vector field
+        pseudoinverse = {
+            LinearSolver.CHOLESKY: _cholesky_pseudoinverse,
+            LinearSolver.QR: _qr_pseudoinverse,
+        }[self.method.linear_solver]
 
         # With constant operators (not clipped in time), the non-Hermitian Hamiltonian
         # -iH - 1/2 sum L^dag L is computed once, before the solve: a vector-field
@@ -323,16 +281,21 @@ class MESolveLowRankIntegrator(
         def vector_field(t, m, _):  # noqa: ANN001, ANN202
             Ls = [L(t) for L in self.Ls]
             dm = (Hnh @ m).to_jax() if constant else (-1j) * (self.H(t) @ m).to_jax()
-            # `m` is fixed for this vector-field evaluation, so we compute and reuse
-            # the decomposition/pseudoinverse across all jump operators.
-            solve_cache = solver_cache_builder(m)
-
-            for L in Ls:
-                jump_action = (L @ m).to_jax()
-                projected_jump_action = linsolve(m, solve_cache, jump_action)
-                dm += 0.5 * (jump_action @ projected_jump_action.conj().T)
-                if not constant:
+            jump_actions = [(L @ m).to_jax() for L in Ls]
+            if not constant:
+                for L, jump_action in zip(Ls, jump_actions, strict=True):
                     dm -= 0.5 * (L.dag() @ jump_action).to_jax()
+
+            # `m` is fixed for this vector-field evaluation, so we compute and reuse
+            # its pseudoinverse across all jump operators. AD uses the JVP rule of
+            # `_solve_cached` instead of differentiating through the factorization.
+            m_pseudoinverse = jax.lax.stop_gradient(pseudoinverse(m))
+            if jax.default_backend() == 'gpu' and jump_actions:
+                # fewer and larger products; on CPU, the concatenation costs more
+                jump_actions = [jnp.concatenate(jump_actions, axis=-1)]
+            for jump_action in jump_actions:
+                projected_jump_action = _solve_cached(m, m_pseudoinverse, jump_action)
+                dm += 0.5 * (jump_action @ projected_jump_action.conj().T)
 
             return dm
 

@@ -4,7 +4,10 @@ import pytest
 
 import dynamiqs as dq
 from dynamiqs.gradient import BackwardCheckpointed, Direct, Forward
-from dynamiqs.integrators.core.low_rank_integrator import _cholesky_qr2, expval_from_m
+from dynamiqs.integrators.core.low_rank_integrator import (
+    _cholesky_qr2_pseudoinverse,
+    expval_from_m,
+)
 from dynamiqs.method import Kvaerno5, LinearSolver, LowRank, Tsit5
 
 from ..integrator_tester import GRADIENT_MAX_STEPS, IntegratorTester
@@ -137,25 +140,24 @@ def test_expval_from_m_accepts_qarray():
 @pytest.mark.run(order=TEST_INSTANT)
 @pytest.mark.parametrize('backend', ['cpu', 'gpu'])
 @pytest.mark.parametrize('condition', [1e3, 1e12])
-def test_cholesky_qr2(monkeypatch, backend, condition):
+def test_cholesky_qr2_pseudoinverse(monkeypatch, backend, condition):
     # a = u s v, with b = a x0 + a residual orthogonal to the columns of a: the
-    # least-squares solution is x0 while a is well conditioned, and Q R = a stays a
-    # finite factorization when it is not (shifted Cholesky)
+    # least-squares solution is x0 while a is well conditioned, and the pseudo-inverse
+    # stays finite when it is not (shifted Cholesky)
     monkeypatch.setattr(jax, 'default_backend', lambda: backend)
     n, rank = 300, 8
     keys = jax.random.split(jax.random.PRNGKey(0), 4)
     u, _ = jnp.linalg.qr(jax.random.normal(keys[0], (n, rank), dtype=jnp.complex128))
     v, _ = jnp.linalg.qr(jax.random.normal(keys[1], (rank, rank), dtype=jnp.complex128))
     a = u @ jnp.diag(jnp.logspace(0, -jnp.log10(condition), rank)) @ v
-    q, r = _cholesky_qr2(a)
-    assert jnp.allclose(q @ r, a, rtol=0, atol=1e-14)
+    a_pseudoinverse = _cholesky_qr2_pseudoinverse(a)
+    assert jnp.all(jnp.isfinite(a_pseudoinverse))
     if condition < 1e7:
-        assert jnp.allclose(q.conj().T @ q, jnp.eye(rank), rtol=0, atol=1e-14)
+        assert jnp.allclose(a_pseudoinverse @ a, jnp.eye(rank), rtol=0, atol=1e-11)
         x0 = jax.random.normal(keys[2], (rank, 2), dtype=jnp.complex128)
         w = jax.random.normal(keys[3], (n, 2), dtype=jnp.complex128)
         b = a @ x0 + 1e-3 * (w - u @ (u.conj().T @ w))
-        x = jax.scipy.linalg.solve_triangular(r, q.conj().T @ b)
-        assert jnp.allclose(x, x0, rtol=1e-8, atol=0)
+        assert jnp.allclose(a_pseudoinverse @ b, x0, rtol=1e-8, atol=0)
 
 
 @pytest.mark.run(order=TEST_LONG)
