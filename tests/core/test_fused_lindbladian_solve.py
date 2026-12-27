@@ -51,11 +51,13 @@ def test_fused_lindbladian_in_mesolve(monkeypatch):
         (160, 16, None, True),
         (160, 1, None, False),
         (160, 16, dq.gradient.HigherOrder(), False),
+        (160, 16, dq.gradient.Direct(), False),
     ],
+    ids=['small', 'fused', 'one-thread', 'HigherOrder', 'Direct'],
 )
 def test_fused_lindbladian_on_cpu(monkeypatch, n, threads, gradient, fused):
     # on CPU, mesolve fuses the DIA Lindbladian from n = 160 with several threads,
-    # except for second derivatives (traced only)
+    # except with the gradients that allow second derivatives (traced only)
     calls = []
     fused_terms = diffrax_integrator.lindbladian_sparsedia_terms
 
