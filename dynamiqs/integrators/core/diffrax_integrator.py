@@ -6,6 +6,7 @@ from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
+from itertools import product
 from typing import cast
 
 import diffrax as dx
@@ -38,6 +39,7 @@ from ...progress_meter import AbstractProgressMeter
 from ...progress_meter import to_diffrax as progress_meter_to_diffrax
 from ...qarrays.dense_dataarray import DenseDataArray
 from ...qarrays.sparsedia_dataarray import SparseDIADataArray
+from ...qarrays.sparsedia_primitives import MAX_FUSED_SHIFTS
 from ...result import MESolveResult, Result, SolveSaved, SteadyStateResult
 from ...utils.general import expect, lindbladian_sparsedia_terms
 from ...utils.vectorization import slindbladian, unvectorize, vectorize
@@ -565,9 +567,24 @@ class MESolveDiffraxIntegrator(
         def vector_field_unvec_sparsedia(t, y, _):  # noqa: ANN001, ANN202
             L, H = self.L(t), self.H(t)
             half_LdL = 0.5 * sum([_L.dag() @ _L for _L in L])
-            return lindbladian_sparsedia_terms(
-                -1j * H - half_LdL, 1j * H - half_LdL, L, y
-            )
+            A, B = -1j * H - half_LdL, 1j * H - half_LdL
+            data = [cast(SparseDIADataArray, getattr(x, 'data', None)) for x in [A, *L]]
+            offsets, *jump_offsets = [x.offsets for x in data]
+            shifts = {pair for o in jump_offsets for pair in product(o, o)}
+            shifts |= {(o, 0) for o in offsets} | {(0, -o) for o in offsets}
+            if jax.default_backend() == 'cpu' and len(shifts) > MAX_FUSED_SHIFTS:
+                # The fused sum multiplies each shifted copy of rho by an n x n array of
+                # weights, products of two diagonals of the jump operators. When the
+                # operators are constant, XLA CPU computes these arrays once, before
+                # the solve, and every evaluation reads them from memory: with 71
+                # shifts, the solve is up to 3x slower than if the sum computes them.
+                # XLA does not move a `cond` on the time out of the solve, so only the
+                # diagonals are stored. The time is never NaN. With few shifts, the
+                # stored weights are as fast or up to 5% faster.
+                is_nan = eqxi.unvmap_any(jnp.isnan(t))
+                zeros = jtu.tree_map(jnp.zeros_like, L)
+                L = jax.lax.cond(is_nan, lambda: zeros, lambda: L)
+            return lindbladian_sparsedia_terms(A, B, L, y)
 
         def vector_field_unvec_standard(t, y, _):  # noqa: ANN001, ANN202
             L, H = self.L(t), self.H(t)

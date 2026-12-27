@@ -66,3 +66,22 @@ def test_fused_lindbladian_on_cpu(monkeypatch, n, threads, fused):
     solve = lambda: dq.mesolve(a.dag() @ a, [a], dq.fock(n, 0), tsave)
     jax.eval_shape(solve)
     assert bool(calls) == fused
+
+
+@pytest.mark.run(order=TEST_SHORT)
+def test_fused_lindbladian_memory_on_cpu(monkeypatch):
+    # With many shifts, the weights of the fused sum, one n x n array per pair of
+    # diagonals of a jump operator, are not stored during the solve: it takes the memory
+    # of 17 states, and of 53 if XLA moves the weights out of the solver loop.
+    monkeypatch.setattr(jax, 'default_backend', lambda: 'cpu')
+    monkeypatch.setattr(diffrax_integrator, '_cpu_threads', lambda: 16)
+    monkeypatch.setattr(diffrax_integrator, '_MIN_DIMENSION_FUSED_ON_CPU', 0)
+    jax.clear_caches()
+    n = 40
+    a = dq.destroy(n)
+    L = sum(a.powm(k) + a.dag().powm(k) for k in (1, 2, 3))
+    tsave = jnp.linspace(0.0, 1.0, 2)
+    solve = lambda kappa: dq.mesolve(a + a.dag(), [kappa * L], dq.fock(n, 0), tsave)
+    compiled = jax.jit(lambda kappa: solve(kappa).final_state.to_jax()).lower(0.1)
+    stats = compiled.compile().memory_analysis()
+    assert stats.temp_size_in_bytes < 30 * dq.fock_dm(n, 0).to_jax().nbytes
