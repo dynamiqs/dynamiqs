@@ -68,7 +68,7 @@ def test_fused_lindbladian_on_cpu(monkeypatch, n, threads, fused):
     assert bool(calls) == fused
 
 
-@pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.run(order=TEST_LONG)
 def test_fused_lindbladian_with_many_shifts_on_cpu(monkeypatch):
     n = 40
     a = dq.destroy(n)
