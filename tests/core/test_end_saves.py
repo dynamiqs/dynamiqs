@@ -26,17 +26,18 @@ SOLVES = {
 @pytest.mark.run(order=TEST_SHORT)
 @pytest.mark.parametrize('solver', SOLVES)
 @pytest.mark.parametrize(
-    ('tsave', 't0', 'only_ends', 'indices'),
+    ('backend', 'tsave', 't0', 'only_ends', 'indices'),
     [
-        ([0.0, 1.0], None, True, [0, 2]),
-        ([0, 1], None, True, [0, 2]),
-        ([0.0], None, True, [0]),
-        ([0.5, 1.0], 0.0, False, [1, 2]),
+        ('gpu', [0.0, 1.0], None, True, [0, 2]),
+        ('gpu', [0, 1], None, True, [0, 2]),
+        ('gpu', [0.0], None, True, [0]),
+        ('gpu', [0.5, 1.0], 0.0, False, [1, 2]),
+        ('cpu', [0.0, 1.0], None, False, [0, 2]),
     ],
 )
-def test_end_saves(monkeypatch, solver, tsave, t0, only_ends, indices):
-    # a solve that only saves its start and its end does not look for save times in its
-    # steps: compare its outputs with those of a solve with one more save time
+def test_end_saves(monkeypatch, solver, backend, tsave, t0, only_ends, indices):
+    # on GPU, a solve that only saves its start and its end does not look for save times
+    # in its steps: compare its outputs with those of a solve with one more save time
     saveats = []
     diffeqsolve = dx.diffeqsolve
 
@@ -45,6 +46,7 @@ def test_end_saves(monkeypatch, solver, tsave, t0, only_ends, indices):
         return diffeqsolve(*args, saveat=saveat, **kwargs)
 
     monkeypatch.setattr(dx, 'diffeqsolve', spy)
+    monkeypatch.setattr(jax, 'default_backend', lambda: backend)
     jax.clear_caches()
 
     def solve(tsave, t0):

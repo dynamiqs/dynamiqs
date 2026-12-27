@@ -108,8 +108,8 @@ def _saveat(
     state), and the function that turns the saved values of a solution back into the
     outputs of `save` and the last state.
 
-    With `only_ends`, `ts` only has the end of the solve, or its start and its end.
-    Diffrax then skips the loop that looks for save times in each step.
+    With `only_ends`, `ts` only has the end of the solve, or its start and its end. On
+    GPU, Diffrax then skips the loop that looks for save times in each step.
     """
     # On GPU, complex leaves are saved as (..., 2) arrays of real and imaginary parts.
     # Under vmap, Diffrax writes each saved value into its buffer with a scatter,
@@ -118,6 +118,9 @@ def _saveat(
     # CPU the split only adds a copy per save (up to 7% slower). The split and its
     # inverse below both follow this one flag.
     split = jax.default_backend() == 'gpu'
+    # On CPU, skipping the loop brings no speedup, and `jax.hessian` of `mesolve` would
+    # run with the default gradient, where XLA CPU can compile it wrong.
+    only_ends = only_ends and jax.default_backend() == 'gpu'
     structures = (jax.eval_shape(save, ts[0], y0), jax.eval_shape(lambda y: y, y0))
     # which leaves of each saved tree are complex: the split and the restore both
     # follow this, so they cannot disagree
