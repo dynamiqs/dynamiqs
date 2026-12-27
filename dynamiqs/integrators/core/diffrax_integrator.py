@@ -607,9 +607,9 @@ class MESolveDiffraxIntegrator(
         # share the cores (x0.80 at n = 192); below, it can be up to 12% slower. With
         # one thread, it is slower at every n: fuse only with several threads.
         backend, n = jax.default_backend(), self.y0.shape[-1]
-        # XLA CPU miscompiles the second derivatives of the fused sum (with JAX 0.11,
-        # openxla/xla#51048): at n = 160, `jax.hessian` can be 5% wrong, without an
-        # error. Do not fuse with the gradients that allow second derivatives.
+        # XLA CPU miscompiles the second derivatives of the fused sum, with JAX 0.11 and
+        # 0.12 (see openxla/xla#51048): at n = 160, `jax.hessian` can be 5% wrong,
+        # without an error. Do not fuse with the gradients made for `jax.hessian`.
         fused_on_cpu = (
             backend == 'cpu'
             and n >= _MIN_DIMENSION_FUSED_ON_CPU

@@ -57,7 +57,7 @@ def test_fused_lindbladian_in_mesolve(monkeypatch):
 )
 def test_fused_lindbladian_on_cpu(monkeypatch, n, threads, gradient, fused):
     # on CPU, mesolve fuses the DIA Lindbladian from n = 160 with several threads,
-    # except with the gradients that allow second derivatives (traced only)
+    # except with the gradients made for `jax.hessian` (traced only)
     calls = []
     fused_terms = diffrax_integrator.lindbladian_sparsedia_terms
 
