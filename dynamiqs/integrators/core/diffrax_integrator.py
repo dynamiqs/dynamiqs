@@ -118,8 +118,8 @@ def _saveat(
     # CPU the split only adds a copy per save (up to 7% slower). The split and its
     # inverse below both follow this one flag.
     split = jax.default_backend() == 'gpu'
-    # On CPU, skipping the loop brings no speedup, and `jax.hessian` of `mesolve` would
-    # run with the default gradient, where XLA CPU can compile it wrong.
+    # On CPU, skipping the loop brings no clear speedup, and `jax.hessian` of `mesolve`
+    # would run with the default gradient, where XLA CPU can compile it wrong.
     only_ends = only_ends and jax.default_backend() == 'gpu'
     structures = (jax.eval_shape(save, ts[0], y0), jax.eval_shape(lambda y: y, y0))
     # which leaves of each saved tree are complex: the split and the restore both
