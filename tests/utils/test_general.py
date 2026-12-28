@@ -414,6 +414,18 @@ def test_entropy_relative(a, b, x, y):
 
 
 @pytest.mark.run(order=TEST_INSTANT)
+def test_entropy_relative_small_eigenvalues():
+    # the small eigenvalues of thermal states are not null
+    rho, sigma = dq.thermal_dm(32, 1.0), dq.thermal_dm(32, 0.5)
+    r, s = 0.5 ** jnp.arange(1, 33), 2 / 3.0 ** jnp.arange(1, 33)
+    expected = (r * jnp.log(r / s)).sum().item()
+    assert dq.entropy_relative(rho, sigma).item() == pytest.approx(expected, rel=1e-4)
+
+    # NaNs are not taken for null eigenvalues
+    assert jnp.isnan(dq.entropy_relative(jnp.full((3, 3), jnp.nan), jnp.eye(3) / 3))
+
+
+@pytest.mark.run(order=TEST_INSTANT)
 def test_bloch_coordinates():
     # prepare inputs
     k1, k2 = jax.random.split(jax.random.PRNGKey(42), 2)
