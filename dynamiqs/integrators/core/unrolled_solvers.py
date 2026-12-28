@@ -8,12 +8,14 @@ solves; on CPU, XLA runs the complex `tensordot` as a matrix-vector product on o
 thread. The solvers below take the same steps with the same tableaus:
 - on GPU, they write the stages out as straight-line code, which also lets XLA fuse the
   stage combinations into the vector field evaluations;
-- on CPU, they loop over the stages (unrolled, XLA would recompute stages there), and
-  each stage combines only the stages it reads, with elementwise sums;
+- on CPU, each stage combines only the stages it reads, with elementwise sums. Small
+  states loop over the stages, which XLA compiles into few functions. For larger states,
+  the loop spends more time copying each stage into the array of the stages, on one
+  thread: there, the stages are written out too, each in its own array;
 - on other backends, they are Diffrax's solvers.
 
 The choice follows `jax.default_backend()` when tracing, not the device a solve runs on:
-with `dq.set_device('cpu')` on a GPU machine, the stages are unrolled.
+with `dq.set_device('cpu')` on a GPU machine, the stages are those of the GPU.
 
 The first stage of an FSAL method is the last stage of the previous step. Diffrax
 evaluates it inside the stage loop on the first step and after a jump; here `init`
@@ -44,6 +46,11 @@ from jaxtyping import Array, ArrayLike, PyTree
 from ..._utils import odd_sized
 from ...gradient import Forward, Gradient
 
+# The number of elements of the state above which the stages are unrolled on CPU,
+# measured on 8 cores of a Xeon 8581C. Below, some solves are faster with the loop.
+# Under vmap, this is the size of one batch element: the batch size is not known here.
+_MAX_SIZE_LOOPED_ON_CPU = 4096
+
 
 def _combine(
     y0: PyTree, coefficients: Sequence[float] | np.ndarray, ks: list[PyTree]
@@ -57,6 +64,16 @@ def _combine(
         return total
 
     return jtu.tree_map(leaf, y0, *ks)
+
+
+def _compute_once(t: RealScalarLike, fn: Callable[[], PyTree], like: PyTree) -> PyTree:
+    # fn(), computed once. XLA CPU can copy a computation into every later computation
+    # that reads it, and so run it several times, even across an optimization barrier.
+    # It never does this across a `cond`. The condition must be one that XLA cannot
+    # simplify: it is true, except if `t` is NaN for the whole batch. All the solves are
+    # then lost, and this returns `like`, of the same structure as fn().
+    any_valid = eqxi.unvmap_any(~jnp.isnan(t))
+    return jax.lax.cond(any_valid, fn, lambda: like)
 
 
 def _stage_time(
@@ -125,11 +142,7 @@ class _UnrolledERK(dx.AbstractERK):
         )
 
     @staticmethod
-    def _unrolled() -> bool:
-        # On CPU, XLA fuses each stage's output into the later stages that read it and
-        # recomputes it there, which makes unrolled steps slower; there is also no
-        # synchronisation to save. Unroll on GPU only (`_unrolled_stages`); on CPU,
-        # loop over the stages (`_looped_stages`).
+    def _on_gpu() -> bool:
         return jax.default_backend() == 'gpu'
 
     def init(
@@ -187,7 +200,12 @@ class _UnrolledERK(dx.AbstractERK):
         k_first = terms.prod(f_first, control)
 
         # === other stages, solution, error estimate and dense output
-        stages = self._unrolled_stages if self._unrolled() else self._looped_stages
+        if self._on_gpu():
+            stages = self._unrolled_stages
+        elif sum(jnp.size(y) for y in jtu.tree_leaves(y0)) > _MAX_SIZE_LOOPED_ON_CPU:
+            stages = self._unrolled_stages_on_cpu
+        else:
+            stages = self._looped_stages
         return stages(f, t0, t1, y0, k_first, f_first, control, terms, fsal)
 
     def _unrolled_stages(
@@ -268,11 +286,10 @@ class _UnrolledERK(dx.AbstractERK):
         terms: dx.AbstractTerm,
         fsal: bool,
     ) -> tuple:
-        # The stages after the first, in a loop as Diffrax does (unrolled, XLA would
-        # recompute stages on CPU, see `_unrolled`), but each stage combines only the
-        # stages it reads, as the unrolled step: Diffrax's `tensordot` over all the
-        # stages runs on CPU as a complex matrix-vector product on one thread, several
-        # times slower than these elementwise sums.
+        # The stages after the first, in a loop as Diffrax does, but each stage combines
+        # only the stages it reads, as the unrolled step: Diffrax's `tensordot` over all
+        # the stages runs on CPU as a complex matrix-vector product on one thread,
+        # several times slower than these elementwise sums.
         tableau = cast(dx.ButcherTableau, self.tableau)
         num_stages = len(tableau.c) + 1
         dt = t1 - t0
@@ -304,6 +321,40 @@ class _UnrolledERK(dx.AbstractERK):
         y_error = _dot(tableau.b_error, unstack(ks))
         dense_info = dict(y0=y0, y1=y1, k=ks)
         new_solver_state = (jnp.array(False), f_last) if fsal else None
+        return y1, y_error, dense_info, new_solver_state, dx.RESULTS.successful
+
+    def _unrolled_stages_on_cpu(
+        self,
+        f: Callable[[RealScalarLike, Y], PyTree],
+        t0: RealScalarLike,
+        t1: RealScalarLike,
+        y0: Y,
+        k_first: PyTree,
+        f_first: PyTree,
+        control: PyTree,
+        terms: dx.AbstractTerm,
+        fsal: bool,
+    ) -> tuple:
+        # The stages after the first, as straight-line code. XLA CPU would recompute the
+        # stages in `_unrolled_stages`: here each combination of the stages is computed
+        # once. The stages are row-major, as in `_unrolled_stages`.
+        tableau = cast(dx.ButcherTableau, self.tableau)
+        dt = t1 - t0
+        ks, yi, fi = [_row_major(k_first)], y0, f_first
+
+        def combine(a: np.ndarray) -> Y:
+            return _compute_once(t0, lambda: _combine(y0, a, ks), y0)
+
+        for c, a in zip(tableau.c, tableau.a_lower, strict=True):
+            yi = combine(a)
+            fi = f(_stage_time(t0, t1, dt, c), yi)
+            ks.append(_row_major(terms.prod(fi, control)))
+
+        y1 = yi if tableau.ssal else combine(tableau.b_sol)
+        y_error = _compute_once(t0, lambda: _dot(tableau.b_error, ks), k_first)
+        # the stages are not stacked (see `_StagesInterpolation`)
+        dense_info = dict(y0=y0, y1=y1, k=_Stages(tuple(ks)))
+        new_solver_state = (jnp.array(False), fi) if fsal else None
         return y1, y_error, dense_info, new_solver_state, dx.RESULTS.successful
 
 
@@ -356,7 +407,13 @@ class _StagesInterpolation(dx.AbstractLocalInterpolation):
                 total = total + weights[i] * x[i]
             return total.astype(jnp.result_type(x[0]))
 
-        return jtu.tree_map(leaf, self.y0, self.y1, *self.k.ks)
+        def state() -> Y:
+            return jtu.tree_map(leaf, self.y0, self.y1, *self.k.ks)
+
+        if jax.default_backend() == 'cpu':
+            # otherwise computed once per expectation value that reads the state
+            return _compute_once(t0, state, self.y0)
+        return state()
 
 
 def _interpolation(
@@ -375,7 +432,7 @@ def _interpolation(
 
 
 class UnrolledTsit5(_UnrolledERK, dx.Tsit5):
-    """Diffrax's `Tsit5`, with its stages unrolled on GPU and looped over on CPU."""
+    """Diffrax's `Tsit5`, with faster stages on GPU and CPU."""
 
     # Diffrax types this as its own interpolation class; y1 has a zero weight
     interpolation_cls = staticmethod(  # ty: ignore[invalid-assignment]
@@ -384,7 +441,7 @@ class UnrolledTsit5(_UnrolledERK, dx.Tsit5):
 
 
 class UnrolledDopri5(_UnrolledERK, dx.Dopri5):
-    """Diffrax's `Dopri5`, with its stages unrolled on GPU and looped over on CPU."""
+    """Diffrax's `Dopri5`, with faster stages on GPU and CPU."""
 
     # Diffrax types this as its own interpolation class; k[1] has a zero weight
     interpolation_cls = staticmethod(  # ty: ignore[invalid-assignment]
@@ -393,7 +450,7 @@ class UnrolledDopri5(_UnrolledERK, dx.Dopri5):
 
 
 class UnrolledDopri8(_UnrolledERK, dx.Dopri8):
-    """Diffrax's `Dopri8`, with its stages unrolled on GPU and looped over on CPU."""
+    """Diffrax's `Dopri8`, with faster stages on GPU and CPU."""
 
     # Diffrax types this as its own interpolation class; y1 and k[1:5] have zero
     # weights
