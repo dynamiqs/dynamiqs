@@ -36,6 +36,7 @@ from .._utils import (
 )
 from ..core.fixed_step_stochastic_integrator import (
     jsmesolve_euler_jump_integrator_constructor,
+    set_chunk_nsteps,
 )
 
 
@@ -268,6 +269,7 @@ def jsmesolve(
     _check_jsmesolve_args(H, Ls, thetas, etas, rho0, _exp_ops)
     check_options(options, 'jsmesolve')
     options = options.initialise()
+    options = set_chunk_nsteps(options, tsave, method)
 
     tsave = jnp.asarray(tsave)
     tsave = check_times(tsave, 'tsave')

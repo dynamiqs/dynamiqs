@@ -2,17 +2,21 @@ from __future__ import annotations
 
 import warnings
 from abc import abstractmethod
+from dataclasses import replace
 from typing import cast
 
 import equinox as eqx
 import jax
 import jax.numpy as jnp
+import numpy as np
 from diffrax._custom_types import RealScalarLike
 from jax import Array
+from jax.core import Tracer
 from jaxtyping import ArrayLike, PRNGKeyArray, PyTree, Scalar
 
 from ...gradient import BackwardCheckpointed, Direct, Forward
-from ...method import Rouchon1, _DEFixedStep
+from ...method import Method, Rouchon1, _DEFixedStep
+from ...options import Options
 from ...qarrays.qarray import QArray
 from ...qarrays.utils import stack
 from ...result import DiffusiveSolveSaved, JumpSolveSaved, Result, SolveSaved
@@ -35,6 +39,25 @@ from .save_mixin import SolveSaveMixin
 # methods.
 _DEFAULT_NCHECKPOINTS = 447
 _DIRECT_MAX_STEPS = 100_000
+
+
+def set_chunk_nsteps(
+    options: Options, tsave: ArrayLike, method: Method | None
+) -> Options:
+    # On GPU, a loop whose number of steps is traced waits for the device at each
+    # iteration, to know if it continues. A loop of fixed length does not. So if all
+    # save intervals are multiples of 100 or 10 steps, each iteration is a loop over
+    # this number of steps. It must be known before compiling, so a traced `tsave` keeps
+    # one step per iteration.
+    if jax.default_backend() != 'gpu' or not isinstance(method, _DEFixedStep):
+        return options
+    if any(isinstance(x, Tracer) for x in jax.tree.leaves((tsave, method.dt))):
+        return options
+    if np.ndim(tsave) != 1:  # raises later, see `check_times()`
+        return options
+    nsteps = np.diff(np.round(np.asarray(tsave) / np.asarray(method.dt)))
+    chunk_nsteps = next((n for n in (100, 10) if (nsteps % n == 0).all()), 1)
+    return replace(options, chunk_nsteps=chunk_nsteps)
 
 
 class SDEState(eqx.Module):
@@ -120,11 +143,13 @@ class StochasticSolveFixedStepIntegrator(
 
         # The number of steps depends on `tsave`, which is traced, so the loop kind
         # sets which autodiff mode is supported.
+        chunk_nsteps = self.options.chunk_nsteps
         max_steps, checkpoints = None, None
         if isinstance(self.gradient, Forward):
             kind = 'lax'
         elif isinstance(self.gradient, Direct):
-            kind, max_steps = 'bounded', _DIRECT_MAX_STEPS
+            # chunks would take several times more memory in the backward pass
+            kind, max_steps, chunk_nsteps = 'bounded', _DIRECT_MAX_STEPS, 1
         else:
             ncheckpoints = _DEFAULT_NCHECKPOINTS
             if isinstance(self.gradient, BackwardCheckpointed):
@@ -134,15 +159,32 @@ class StochasticSolveFixedStepIntegrator(
             nintervals = max(len(self.ts) - 1, 1)
             kind, checkpoints = 'checkpointed', max(ncheckpoints // nintervals, 1)
 
+        def chunk(carry):  # noqa: ANN001, ANN202
+            # the backward pass recomputes each step, instead of storing its operations
+            step = jax.checkpoint(
+                lambda carry, _: (body(carry), None), prevent_cse=False
+            )
+            return jax.lax.scan(step, carry, length=chunk_nsteps)[0]
+
+        # see `set_chunk_nsteps()`
+        body_fn = body if chunk_nsteps == 1 else chunk
         cond = lambda carry: carry[1] < nend
         return eqx.internal.while_loop(
-            cond, body, (y, n), kind=kind, max_steps=max_steps, checkpoints=checkpoints
+            cond,
+            body_fn,
+            (y, n),
+            kind=kind,
+            max_steps=max_steps,
+            checkpoints=checkpoints,
         )
 
     def run(self) -> Result:
         # index n of the step ending at each save time t = t0 + n dt, `tsave` values
-        # are exact multiples of dt (see `check_times_multiple_of()`)
-        save_steps = jnp.round((self.ts - self.t0) / self.dt).astype(int)
+        # are exact multiples of dt (see `check_times_multiple_of()`), and of the
+        # duration of a chunk of steps (see `set_chunk_nsteps()`)
+        chunk_nsteps = self.options.chunk_nsteps
+        save_chunks = jnp.round((self.ts - self.t0) / (chunk_nsteps * self.dt))
+        save_steps = chunk_nsteps * save_chunks.astype(int)
         if isinstance(self.gradient, Direct):
             save_steps = eqx.error_if(
                 save_steps,
