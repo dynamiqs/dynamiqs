@@ -11,7 +11,7 @@ from jax import lax
 from jax._src.core import concrete_or_error
 from jaxtyping import Array
 
-from .._utils import MIN_SIZE_ODD, odd_sized
+from .._utils import odd_sized
 
 
 def _sparsedia_slice(offset: int) -> slice:
@@ -497,12 +497,9 @@ def _pass_barrier(x: Array) -> Array:
     # GPU, a large pass is also written out with an odd number of elements (see
     # `odd_sized`). The barrier passed to `odd_sized` keeps the passes of the tangents
     # apart too, but they are not padded. On CPU the odd size brings nothing, and a
-    # jitted Lindbladian of two passes was 1.2 to 2.5x slower with it. For one state
-    # below `MIN_SIZE_ODD` it brings nothing on GPU either, and costs a copy. Under
-    # vmap, `x.size` counts one state only, so a batch of smaller states is not padded,
-    # however large it is. The backend is chosen when tracing (see
-    # `add_sparsedia_sparsedia`).
-    if jax.default_backend() != 'gpu' or x.size < MIN_SIZE_ODD:
+    # jitted Lindbladian of two passes was 1.2 to 2.5x slower with it. The backend is
+    # chosen when tracing (see `add_sparsedia_sparsedia`).
+    if jax.default_backend() != 'gpu':
         return jax.lax.optimization_barrier(x)
     (x,) = odd_sized(lambda x: (jax.lax.optimization_barrier(x),), x)
     return x

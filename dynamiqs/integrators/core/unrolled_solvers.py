@@ -27,6 +27,7 @@ implementation.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import cast
 
 import diffrax as dx
@@ -40,7 +41,7 @@ from diffrax._custom_types import Args, BoolScalarLike, RealScalarLike, Y
 from jax.experimental import layout
 from jaxtyping import Array, ArrayLike, PyTree
 
-from ..._utils import MIN_SIZE_ODD, odd_sized
+from ..._utils import odd_sized
 from ...gradient import Forward, Gradient
 
 
@@ -88,39 +89,20 @@ def _row_major(x: PyTree) -> PyTree:
 
 
 def _odd_sized_trees(
-    fn: Callable, treedef: jtu.PyTreeDef, *trees: PyTree, min_size: int = 0
+    fn: Callable, *trees: PyTree, treedef: jtu.PyTreeDef, odd_tangents: bool
 ) -> tuple[PyTree, ...]:
     # `odd_sized` on each array of `trees` (each with structure `treedef`)
     arrays = [treedef.flatten_up_to(tree) for tree in trees]
-    outs = [odd_sized(fn, *xs, min_size=min_size) for xs in zip(*arrays, strict=True)]
+    outs = [
+        odd_sized(fn, *xs, odd_tangents=odd_tangents)
+        for xs in zip(*arrays, strict=True)
+    ]
     return tuple(treedef.unflatten(list(x)) for x in zip(*outs, strict=True))
 
 
-def _odd_sized_tangents(
-    fn: Callable, treedef: jtu.PyTreeDef, *trees: PyTree
-) -> tuple[PyTree, ...]:
-    # fn(*trees) for a linear fn as in `_odd_sized_trees`, with only its tangents
-    # written out by `_odd_sized_trees`. Under `jax.jacfwd`, XLA evaluates the
-    # tangents of a whole batch at once: e.g. 18 tangents of a 128 x 128 state,
-    # 294,912 elements, unrolled as large states are (1.2x slower solves on an A100).
-    # `custom_vmap` has no transpose rule, so this is only for forward-mode solves
-    # (`Forward` gradient), which cannot be differentiated in reverse mode.
-
-    @jax.custom_jvp
-    def odd_sized_tangents(*trees: PyTree) -> tuple[PyTree, ...]:
-        return fn(*trees)
-
-    @odd_sized_tangents.defjvp
-    def _(primals: tuple, tangents: tuple) -> tuple:
-        tangents_out = _odd_sized_trees(fn, treedef, *tangents, min_size=MIN_SIZE_ODD)
-        return odd_sized_tangents(*primals), tangents_out
-
-    return odd_sized_tangents(*trees)
-
-
 class _UnrolledERK(dx.AbstractERK):
-    # the gradient of the solve: a forward-mode solve writes its tangents out with an
-    # odd size (see `_odd_sized_tangents`)
+    # the gradient of the solve: a forward-mode solve also writes its tangents out with
+    # an odd size (see `odd_sized`)
     gradient: Gradient | None = eqx.field(default=None, static=True)
 
     def _supported(
@@ -231,37 +213,23 @@ class _UnrolledERK(dx.AbstractERK):
         ks = [_row_major(k_first)]
 
         # === other stages
-        # Large states: each stage input is written out with an odd number of
-        # elements, by the kernel that evaluates the stage before it (see
-        # `odd_sized`). The size is that of one batch element: under vmap, XLA sees
-        # the whole batch, so a batch of smaller states keeps the unrolled kernels.
-        # In a forward-mode solve, the tangents of smaller states are too, when their
-        # whole batch is large and on one device (see `_odd_sized_tangents`).
-        leaves, treedef = jtu.tree_flatten(y0)
-        odd = all(x.size >= MIN_SIZE_ODD for x in leaves)
-        if odd:
-            write = _odd_sized_trees
-        elif isinstance(self.gradient, Forward):
-            write = _odd_sized_tangents
-        else:
-            write = None
-
-        def odd_sized_stages(fn: Callable, *trees: PyTree) -> tuple[PyTree, ...]:
-            if write is None:
-                return fn(*trees)
-            return write(fn, treedef, *trees)
+        # Large states (under vmap, large batches): each stage input is written out
+        # with an odd number of elements, by the kernel that evaluates the stage
+        # before it (see `odd_sized`).
+        odd_sized_stages = partial(
+            _odd_sized_trees,
+            treedef=jtu.tree_structure(y0),
+            odd_tangents=isinstance(self.gradient, Forward),
+        )
 
         def next_stage(k: PyTree, a: np.ndarray) -> tuple[PyTree, PyTree]:
-            # the stage k, row-major, and the next stage input
-            if not odd:
-                # row-major before the next stage input reads it
+            # the stage k, row-major before the next stage input reads it, and this
+            # input: both written by one kernel
+            def fn(y0: Array, k: Array, *ks: Array) -> tuple[Array, Array]:
                 k = _row_major(k)
-            if write is None:
                 return k, _combine(y0, a, [*ks, k])
-            # both written by one kernel
-            k, yi = odd_sized_stages(
-                lambda y0, k, *ks: (k, _combine(y0, a, [*ks, k])), y0, k, *ks
-            )
+
+            k, yi = odd_sized_stages(fn, y0, k, *ks)
             return _row_major(k), yi
 
         # the tableaus unrolled here (Tsit5, Dopri5, Dopri8) have several stages
