@@ -66,3 +66,33 @@ def test_fused_lindbladian_on_cpu(monkeypatch, n, threads, fused):
     solve = lambda: dq.mesolve(a.dag() @ a, [a], dq.fock(n, 0), tsave)
     jax.eval_shape(solve)
     assert bool(calls) == fused
+
+
+@pytest.mark.run(order=TEST_LONG)
+def test_fused_lindbladian_with_many_shifts_on_cpu(monkeypatch):
+    n = 40
+    a = dq.destroy(n)
+    L = sum(a.powm(k) + a.dag().powm(k) for k in (1, 2, 3))
+
+    def solve(T, kappa):
+        tsave = T * jnp.linspace(0.0, 1.0, 2)
+        result = dq.mesolve(a + a.dag(), [kappa * L], dq.fock(n, 0), tsave)
+        return result.final_state.to_jax()
+
+    reference = solve(0.1, 0.01)  # at this size, computed with the operator products
+    monkeypatch.setattr(jax, 'default_backend', lambda: 'cpu')
+    monkeypatch.setattr(diffrax_integrator, '_cpu_threads', lambda: 16)
+    monkeypatch.setattr(diffrax_integrator, '_MIN_DIMENSION_FUSED_ON_CPU', 0)
+    jax.clear_caches()
+
+    # The weights of the fused sum, one n x n array per pair of diagonals of a jump
+    # operator, are not stored during the solve: it takes the memory of about 17 states,
+    # and of 53 if XLA moves the weights out of the solver loop.
+    compiled = jax.jit(solve).lower(0.1, 0.01).compile()
+    stats = compiled.memory_analysis()
+    assert stats.temp_size_in_bytes < 30 * reference.nbytes
+    assert jnp.allclose(compiled(0.1, 0.01), reference, atol=1e-5)
+
+    # a solve with a NaN save time does not change the other solves of its batch
+    batch = jax.vmap(solve, (0, None))(jnp.array([0.1, jnp.nan]), 0.01)
+    assert jnp.allclose(batch[0], reference, atol=1e-5)

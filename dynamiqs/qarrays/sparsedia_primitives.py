@@ -1,7 +1,7 @@
 from collections import defaultdict
 from collections.abc import Sequence
 from functools import partial, reduce
-from itertools import chain
+from itertools import chain, product
 from math import ceil
 
 import jax
@@ -585,6 +585,15 @@ def _passes(sizes: list[int]) -> list[list[int]]:
         if len(groups) <= passes:
             break
     return groups
+
+
+def lindbladian_sparsedia_shifts(
+    left: tuple[int, ...], right: tuple[int, ...], *jump_ops: tuple[int, ...]
+) -> set[tuple[int, int]]:
+    # the shifts (p, q) of `_lindbladian_sparsedia_terms`, from the offsets of the
+    # operators
+    shifts = {(o, 0) for o in left} | {(0, -o) for o in right}
+    return shifts | {pair for o in jump_ops for pair in product(o, o)}
 
 
 def _lindbladian_sparsedia_terms(
