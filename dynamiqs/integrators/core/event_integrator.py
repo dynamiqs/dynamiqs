@@ -10,7 +10,7 @@ import jax.numpy as jnp
 from diffrax._custom_types import RealScalarLike
 from equinox.internal import while_loop
 from jax import Array
-from jaxtyping import PRNGKeyArray, PyTree, Scalar
+from jaxtyping import PRNGKeyArray, PyTree, Scalar, ScalarLike
 
 from ...method import Event
 from ...options import Options
@@ -68,7 +68,7 @@ class JSSESolveEventIntegrator(
     def run(self) -> Result:
         if self.method.smart_sampling:
             # sample a no-click trajectory and compute its probability
-            solution = self._solve_noclick(self.ts, self.y0)
+            solution = self._solve_noclick(self.options.t0, self.ts, self.y0)
 
             assert solution.ys is not None
             psis = solution.ys[0]
@@ -88,6 +88,7 @@ class JSSESolveEventIntegrator(
 
     def _solve_noclick(
         self,
+        t0: ScalarLike | None,
         ts: Array,
         psi0: QArray,
         event: dx.Event | None = None,
@@ -106,7 +107,7 @@ class JSSESolveEventIntegrator(
             terms,
             self.method.noclick_method,
             self.gradient,
-            Options(progress_meter=False).initialise(),
+            Options(t0=t0, progress_meter=False).initialise(),
             self.discontinuity_ts,
             event=event,
             save=save,
@@ -125,7 +126,7 @@ class JSSESolveEventIntegrator(
         # single step, instead of at every step of the other trajectories.
         tstart = jnp.where(y.t < self.t1, y.t, jnp.nextafter(self.t1, self.t0))
         ts = jnp.where(self.ts >= tstart, self.ts, tstart)  # clip times to start
-        solution = self._solve_noclick(ts, y.psi, event=event, save=self.save)
+        solution = self._solve_noclick(tstart, ts, y.psi, event=event, save=self.save)
 
         # === collect solve result
         assert solution.ys is not None
@@ -205,7 +206,8 @@ class JSSESolveEventIntegrator(
         indices = jnp.zeros(len(self.Ls), dtype=int)
         y = stack([self.y0] * len(self.ts))
         saved = jax.vmap(self.save)(jnp.asarray(self.ts), y)
-        y0 = JumpState(self.y0, self.t0, key, clicktimes, indices, saved, 0)
+        t0 = jnp.asarray(self.t0, float)  # the click times are floats
+        y0 = JumpState(self.y0, t0, key, clicktimes, indices, saved, 0)
 
         # === loop over no-click evolutions until the final time is reached
         loop_condition = lambda y: y.t < self.t1
