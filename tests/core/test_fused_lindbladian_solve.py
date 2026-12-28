@@ -45,11 +45,19 @@ def test_fused_lindbladian_in_mesolve(monkeypatch):
 
 @pytest.mark.run(order=TEST_SHORT)
 @pytest.mark.parametrize(
-    ('n', 'threads', 'fused'), [(159, 16, False), (160, 16, True), (160, 1, False)]
+    ('n', 'threads', 'gradient', 'fused'),
+    [
+        (159, 16, None, False),
+        (160, 16, None, True),
+        (160, 1, None, False),
+        (160, 16, dq.gradient.HigherOrder(), False),
+        (160, 16, dq.gradient.Direct(), False),
+    ],
+    ids=['small', 'fused', 'one-thread', 'HigherOrder', 'Direct'],
 )
-def test_fused_lindbladian_on_cpu(monkeypatch, n, threads, fused):
-    # on CPU, mesolve fuses the DIA Lindbladian from n = 160 with several threads
-    # (traced only)
+def test_fused_lindbladian_on_cpu(monkeypatch, n, threads, gradient, fused):
+    # on CPU, mesolve fuses the DIA Lindbladian from n = 160 with several threads,
+    # except with the gradients made for `jax.hessian` (traced only)
     calls = []
     fused_terms = diffrax_integrator.lindbladian_sparsedia_terms
 
@@ -63,6 +71,8 @@ def test_fused_lindbladian_on_cpu(monkeypatch, n, threads, fused):
     jax.clear_caches()
     a = dq.destroy(n)
     tsave = jnp.linspace(0.0, 1.0, 2)
-    solve = lambda: dq.mesolve(a.dag() @ a, [a], dq.fock(n, 0), tsave)
+    solve = lambda: dq.mesolve(
+        a.dag() @ a, [a], dq.fock(n, 0), tsave, gradient=gradient
+    )
     jax.eval_shape(solve)
     assert bool(calls) == fused
