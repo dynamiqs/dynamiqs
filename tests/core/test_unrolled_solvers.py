@@ -13,6 +13,16 @@ from dynamiqs.integrators.core.unrolled_solvers import _UnrolledERK
 from ..order import TEST_INSTANT, TEST_LONG, TEST_SHORT
 
 
+def _force_stages(monkeypatch, stages):
+    # the stages of the GPU ('unrolled'), and those of small ('looped') and large
+    # ('unrolled-cpu') states on CPU
+    backend = 'gpu' if stages == 'unrolled' else 'cpu'
+    max_size = float('inf') if stages == 'looped' else 0
+    monkeypatch.setattr(jax, 'default_backend', lambda: backend)
+    monkeypatch.setattr(unrolled_solvers, '_MAX_SIZE_LOOPED_ON_CPU', max_size)
+    jax.clear_caches()
+
+
 def _solve(gradient=None):
     # a driven, damped cavity with a pulse edge (a jump time), and its derivative
     # with respect to the drive amplitude
@@ -60,19 +70,22 @@ def diffrax_reference():
 
 @pytest.mark.run(order=TEST_LONG)
 @pytest.mark.parametrize(
-    ('backend', 'odd'),
-    [('gpu', False), ('gpu', True), ('cpu', False)],
-    ids=['unrolled', 'unrolled-odd', 'looped'],
+    ('stages', 'odd'),
+    [
+        ('unrolled', False),
+        ('unrolled', True),
+        ('looped', False),
+        ('unrolled-cpu', False),
+    ],
+    ids=['unrolled', 'unrolled-odd', 'looped', 'unrolled-cpu'],
 )
-def test_unrolled_matches_diffrax(monkeypatch, diffrax_reference, backend, odd):
-    # the stages are unrolled on GPU only, so CI forces them here, and looped over on
-    # CPU; odd: with the stages of large states written out with an odd size (forced
-    # on a small state)
+def test_unrolled_matches_diffrax(monkeypatch, diffrax_reference, stages, odd):
+    # odd: with the stages of large states written out with an odd size (forced on a
+    # small state)
     value_ref, steps_ref, jvp_ref, vjp_ref = diffrax_reference
-    monkeypatch.setattr(jax, 'default_backend', lambda: backend)
     if odd:
         monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 0)
-    jax.clear_caches()
+    _force_stages(monkeypatch, stages)
     value, steps = _solve()(1.3)
     jvp, vjp = _derivatives()
     jax.clear_caches()
@@ -144,8 +157,9 @@ def test_unrolled_interpolation(unrolled, diffrax):
 
 
 @pytest.mark.run(order=TEST_LONG)
+@pytest.mark.parametrize('stages', ['unrolled', 'unrolled-cpu'])
 @pytest.mark.usefixtures('_double_precision')
-def test_unrolled_dense_output(monkeypatch):
+def test_unrolled_dense_output(monkeypatch, stages):
     # the unrolled steps keep their stages apart for the interpolation at the save
     # times and in the root finder: the saved values and click times must be Diffrax's
     monkeypatch.setattr(jax, 'default_backend', lambda: 'cpu')
@@ -153,8 +167,7 @@ def test_unrolled_dense_output(monkeypatch):
     jax.clear_caches()
     expects, steps, states, clicktimes = _dense_output()
     monkeypatch.undo()
-    monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
-    jax.clear_caches()
+    _force_stages(monkeypatch, stages)
     expects_unrolled, steps_unrolled, states_unrolled, clicktimes_unrolled = (
         _dense_output()
     )
@@ -250,13 +263,12 @@ def test_odd_sized_tangents_match(monkeypatch):
         (dx.Dopri8, unrolled_solvers.UnrolledDopri8),
     ],
 )
-@pytest.mark.parametrize('backend', ['cpu', 'gpu'])
+@pytest.mark.parametrize('stages', ['unrolled', 'looped', 'unrolled-cpu'])
 @pytest.mark.filterwarnings('ignore:Complex dtype support in Diffrax:UserWarning')
 @pytest.mark.usefixtures('_double_precision')
-def test_steps_match_diffrax(monkeypatch, diffrax_solver, solver, backend):
-    # dynamiqs' solvers loop over the stages on CPU and unroll them on GPU: both take
-    # Diffrax's steps, here on a complex ODE with a jump time (where the first stage
-    # is evaluated again), and its derivative
+def test_steps_match_diffrax(monkeypatch, diffrax_solver, solver, stages):
+    # dynamiqs' solvers take Diffrax's steps, here on a complex ODE with a jump time
+    # (where the first stage is evaluated again), and its derivative
     generator = jnp.array([[0.0, 1.0], [1.0, 0.5]]) - 0.1j * jnp.eye(2)
 
     def solve(solver, amplitude):
@@ -282,8 +294,7 @@ def test_steps_match_diffrax(monkeypatch, diffrax_solver, solver, backend):
 
     reference, reference_steps = solve(diffrax_solver(), 1.3)
     reference_derivative = derivative(diffrax_solver())
-    monkeypatch.setattr(jax, 'default_backend', lambda: backend)
-    jax.clear_caches()
+    _force_stages(monkeypatch, stages)
     ys, steps = solve(solver(), 1.3)
     assert steps == reference_steps
     assert jnp.allclose(ys, reference, rtol=1e-12, atol=1e-12)
@@ -310,12 +321,28 @@ def test_unrolled_stages_reuse_the_vector_field_trace(monkeypatch):
         return dq.mesolve(H, [0.5 * a], dq.fock(8, 0), tsave, progress_meter=False)
 
     counts = {}
-    for backend in ('cpu', 'gpu'):
-        monkeypatch.setattr(jax, 'default_backend', lambda b=backend: b)
-        jax.clear_caches()
+    for stages in ('looped', 'unrolled', 'unrolled-cpu'):
+        _force_stages(monkeypatch, stages)
         calls.clear()
         jax.jit(solve).trace()
-        counts[backend] = len(calls)
+        counts[stages] = len(calls)
     jax.clear_caches()
-    # the unrolled stages (gpu) trace it about as often as the stage loop (cpu)
-    assert counts['gpu'] <= counts['cpu'] + 4
+    # both kinds of unrolled stages trace it about as often as the stage loop
+    assert max(counts['unrolled'], counts['unrolled-cpu']) <= counts['looped'] + 4
+
+
+@pytest.mark.run(order=TEST_SHORT)
+def test_stages_are_computed_once(monkeypatch):
+    # on CPU, a step of a large state has a `cond` around each of its 6 stage inputs and
+    # its error, and the save at tsave one around the interpolated state, also under
+    # vmap (a batched condition would turn them into `select`s, which XLA fuses with the
+    # work around them)
+    def count_conds():
+        jax.clear_caches()
+        return str(jax.make_jaxpr(jax.vmap(_solve()))(jnp.ones(3))).count('cond[')
+
+    _force_stages(monkeypatch, 'unrolled-cpu')
+    conds = count_conds()
+    monkeypatch.setattr(unrolled_solvers, '_compute_once', lambda t, fn, like: fn())  # noqa: ARG005
+    assert conds == count_conds() + 8
+    jax.clear_caches()
