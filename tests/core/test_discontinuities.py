@@ -129,6 +129,23 @@ def test_discontinuity_at_last_save_time(ulps, jump_trajectories):
 
 
 @pytest.mark.run(order=TEST_SHORT)
+def test_discontinuity_a_few_ulps_before_last_save_time():
+    # A drive that drops to zero two ULP before the last save time, as when its edges
+    # and the save times are computed in different ways.
+    tsave = jnp.linspace(0.0, 3.0, 11)
+    edge = jnp.nextafter(jnp.nextafter(tsave[-1], 0.0), 0.0)
+    H = dq.pwc(jnp.stack([0.0, 1.5, edge]), jnp.array([1.6, -1.1]), dq.sigmax())
+
+    # tight tolerances, as in the test above
+    method = Tsit5(rtol=1e-9, atol=1e-9)
+    result = dq.sesolve(H, dq.fock(2, 0), tsave, method=method, progress_meter=False)
+
+    theta = jnp.where(tsave < 1.5, 1.6 * tsave, 2.4 - 1.1 * (tsave - 1.5))
+    expected = jnp.stack([jnp.cos(theta), -1j * jnp.sin(theta)], axis=-1)[..., None]
+    assert jnp.allclose(result.states.to_jax(), expected, atol=1e-5)
+
+
+@pytest.mark.run(order=TEST_SHORT)
 def test_discontinuity_with_integer_save_times():
     H = dq.pwc(jnp.array([0.0, 1.0, 3.0]), jnp.array([1.6, -1.1]), dq.sigmax())
     tsave = jnp.arange(4)

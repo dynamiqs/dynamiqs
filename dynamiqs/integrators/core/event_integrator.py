@@ -135,7 +135,7 @@ class JSSESolveEventIntegrator(
         click_occurred = solution.event_mask
         assert click_occurred is not None
 
-        # Without a click, the solve can stop up to 2 ULP before t1, just before an
+        # Without a click, the solve can stop a few ULP before t1, just before an
         # operator jumps (see `DiffraxIntegrator.diffeqsolve`): the time is still t1.
         t = jnp.where(click_occurred, tclick, self.t1)
         y = replace(y, psi=psiclick, t=t)

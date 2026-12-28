@@ -330,7 +330,12 @@ class DiffraxIntegrator(BaseIntegrator, AbstractSaveMixin, AbstractTimeInterface
                 # `prevbefore` needs a float, and the save times can be integers
                 t1 = jnp.asarray(t1, jnp.result_type(t1, float))
                 t1_value = jax.lax.stop_gradient(t1)
-                at_end = (jump_ts >= eqxi.prevbefore(t1_value)) & (jump_ts <= t1_value)
+                # Diffrax also moves a step that ends up to 100 ULP before t1 onto t1,
+                # across a jump in between: end before the jumps of the last few ULP.
+                # The time after this end is not integrated, so the window is short.
+                eps = jnp.finfo(t1_value.dtype).eps
+                window = t1_value - 8 * eps * jnp.abs(t1_value)
+                at_end = (jump_ts >= window) & (jump_ts <= t1_value)
                 # a solve that starts in the last ULP would otherwise end before t0
                 at_end = at_end & (jump_ts > t0)
                 end = jnp.min(jnp.where(at_end, eqxi.prevbefore(jump_ts), t1_value))
