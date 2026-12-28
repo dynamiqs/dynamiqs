@@ -18,6 +18,7 @@ from ...qarrays.utils import asqarray
 from ...result import DSSESolveResult
 from ...time_qarray import TimeQArray
 from .._utils import (
+    asinitialstate,
     assert_method_supported,
     astimeqarray,
     attach_batch_indices,
@@ -214,7 +215,7 @@ def dssesolve(
     # === convert arguments
     H = astimeqarray(H, 'H')
     Ls = [astimeqarray(L, 'jump_ops') for L in jump_ops]
-    psi0 = asqarray(psi0)
+    psi0 = asinitialstate(psi0)
     keys = jnp.asarray(keys)
 
     _exp_ops = None

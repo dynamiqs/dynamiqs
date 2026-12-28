@@ -29,6 +29,7 @@ from ...result import SteadyStateResult
 from ...time_qarray import ConstantTimeQArray, TimeQArray, _unclipped
 from ...utils.operators import eye
 from .._utils import (
+    asinitialstate,
     assert_method_supported,
     astimeqarray,
     broadcast_batched,
@@ -318,7 +319,7 @@ def _init_method(method: Method, H: TimeQArray) -> Method:
 
     check_shape(method.rho0, 'method.rho0', '(n, 1)', '(n, n)')
     # the state fills its full matrix after one step, so it is never kept composite
-    rho0 = method.rho0._materialize()
+    rho0 = asinitialstate(method.rho0)._materialize()
     check_qarray_is_dense(rho0, 'method.rho0')
     return eqx.tree_at(lambda m: m.rho0, method, rho0)
 

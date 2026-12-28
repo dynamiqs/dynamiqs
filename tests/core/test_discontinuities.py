@@ -141,6 +141,16 @@ def test_discontinuity_with_integer_save_times():
 
 
 @pytest.mark.run(order=TEST_SHORT)
+def test_clip_with_integer_bounds():
+    tsave = jnp.linspace(0.0, 2.0, 5)
+    H = dq.constant(dq.sigmax())
+
+    states = solve(H.clip(0, 1), tsave).states.to_jax()
+
+    assert jnp.allclose(states, solve(H.clip(0.0, 1.0), tsave).states.to_jax())
+
+
+@pytest.mark.run(order=TEST_SHORT)
 def test_gradient_wrt_last_save_time_at_discontinuity():
     # The drive ends at 3, the last save time T, so the solve ends one ULP before T.
     # The derivative with respect to T must still be that of the state at T.

@@ -19,6 +19,7 @@ from ...qarrays.utils import asqarray
 from ...result import SESolveResult
 from ...time_qarray import TimeQArray
 from .._utils import (
+    asinitialstate,
     assert_method_supported,
     astimeqarray,
     broadcast_batched,
@@ -174,7 +175,7 @@ def sesolve(
     """
     # === convert arguments
     H = astimeqarray(H, 'H')
-    psi0 = asqarray(psi0)
+    psi0 = asinitialstate(psi0)
     tsave = jnp.asarray(tsave)
 
     _exp_ops = None

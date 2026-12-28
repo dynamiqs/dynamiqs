@@ -204,8 +204,12 @@ class JSSESolveEventIntegrator(
         clicktimes = jnp.full((len(self.Ls), self.options.nmaxclick), jnp.nan)
         indices = jnp.zeros(len(self.Ls), dtype=int)
         y = stack([self.y0] * len(self.ts))
-        saved = jax.vmap(self.save)(jnp.asarray(self.ts), y)
-        y0 = JumpState(self.y0, self.t0, key, clicktimes, indices, saved, 0)
+        # the solve returns floats, with the precision of the operators' times
+        dtype = jnp.result_type(self.ts, self.discontinuity_ts, float)
+        ts = jnp.asarray(self.ts, dtype)
+        saved = jax.vmap(self.save)(ts, y)
+        t0 = jnp.asarray(self.t0, dtype)
+        y0 = JumpState(self.y0, t0, key, clicktimes, indices, saved, 0)
 
         # === loop over no-click evolutions until the final time is reached
         loop_condition = lambda y: y.t < self.t1
