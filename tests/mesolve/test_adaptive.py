@@ -4,6 +4,7 @@ import pytest
 
 import dynamiqs as dq
 from dynamiqs.gradient import BackwardCheckpointed, Direct, Forward
+from dynamiqs.integrators.core import diffrax_integrator
 from dynamiqs.method import Expm, Kvaerno5, Tsit5
 
 from ..integrator_tester import GRADIENT_MAX_STEPS, IntegratorTester
@@ -70,6 +71,41 @@ class TestMESolveAdaptiveGPUPaths(IntegratorTester):
 
     def test_correctness_no_jump_ops(self):
         self._test_correctness(dia_nojump_cavity, Tsit5())
+
+
+@pytest.mark.run(order=TEST_LONG)
+class TestMESolveAdaptiveRealMatmul(IntegratorTester):
+    # on CPU, large dense matrices are multiplied as real ones: these tests force it for
+    # small ones
+    @pytest.fixture(autouse=True)
+    def real_matmul(self, monkeypatch):
+        calls = []
+        real_matmul = diffrax_integrator._real_matmul
+
+        def spy(*args):
+            calls.append(None)
+            return real_matmul(*args)
+
+        monkeypatch.setattr(diffrax_integrator, '_real_matmul', spy)
+        monkeypatch.setattr(diffrax_integrator, '_MIN_DIMENSION_REAL_MATMUL', 1)
+        monkeypatch.setattr(jax, 'default_backend', lambda: 'cpu')
+        jax.clear_caches()
+        yield
+        jax.clear_caches()
+        assert calls  # the solve took this path
+
+    def test_correctness(self):
+        self._test_correctness(dense_ocavity, Tsit5())
+
+    @pytest.mark.parametrize('gradient', [BackwardCheckpointed(), Forward()])
+    def test_gradient(self, gradient):
+        self._test_gradient(dense_ocavity, Tsit5(), gradient)
+
+    def test_incompatible_dims(self):
+        a = dq.destroy(4, layout=dq.dense)
+        rho0 = dq.fock_dm((2, 2), (0, 0))
+        with pytest.raises(ValueError, match='incompatible Hilbert space dimensions'):
+            dq.mesolve(a.dag() @ a, [a], rho0, jnp.linspace(0.0, 1.0, 2))
 
 
 explicit_steps_overflow = pytest.mark.xfail(
