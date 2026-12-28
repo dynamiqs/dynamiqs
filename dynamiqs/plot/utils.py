@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from io import BytesIO
 from math import ceil
@@ -53,6 +54,10 @@ def optional_ax(func: Callable) -> Callable:
     """Decorator to build an `Axes` object to pass as an argument to a plot
     function if it wasn't passed by the user.
 
+    The decorated function must declare the keyword arguments `ax`, `w` and `h` with
+    the defaults of `wrapper` below, so that they appear in its signature and
+    documentation. Only `ax` is forwarded to it.
+
     Examples:
         Replace
         ```
@@ -64,8 +69,8 @@ def optional_ax(func: Callable) -> Callable:
         ```
         by
         ```
-        @optax
-        def myplot(ax=None):
+        @optional_ax
+        def myplot(*, ax=None, w=7.0, h=None):
             # ...
         ```
     """
@@ -92,12 +97,22 @@ def grid(
 ) -> tuple[Figure, Iterable[Axes]]:
     """Returns a figure and an iterator of subplots organised in a grid.
 
-    Warning:
-        Documentation redaction in progress.
+    Args:
+        n: Number of subplots.
+        nrows: Number of rows of the grid. The number of columns is the smallest
+            integer such that the grid holds `n` subplots.
+        w: Width of each subplot in inches.
+        h: Height of each subplot in inches. If `None`, defaults to `w`.
+        sharexy: Whether the subplots share both their x and y axes.
+
+    Returns:
+        fig (matplotlib Figure): Figure containing the grid.
+        axs (iterator of matplotlib Axes): Iterator over the subplots, row by row.
 
     Note:
         This method is a shortcut to Matplotlib
-        [`plt.subplots()`](https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.subplots.html#matplotlib.pyplot.subplots).
+        [`plt.subplots()`](https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.subplots.html#matplotlib.pyplot.subplots),
+        to which additional keyword arguments are passed.
 
     Examples:
         For example, to plot six different curves:
@@ -157,8 +172,12 @@ colors = {
 def mplstyle(*, usetex: bool = False, dpi: int = 72):
     r"""Set custom Matplotlib style.
 
-    Warning:
-        Documentation redaction in progress.
+    The style is applied globally by updating `plt.rcParams`.
+
+    Args:
+        usetex: Whether to render text with LaTeX, which requires a working LaTeX
+            installation.
+        dpi: Resolution of the figures in dots per inch.
 
     Examples:
         >>> x = jnp.linspace(0, 2 * jnp.pi, 101)
@@ -313,6 +332,44 @@ def gif_indices(nitems: int, nframes: int) -> np.ndarray:
         return np.arange(nitems)
 
 
+def capture_frame(fig: Figure) -> np.ndarray:
+    """Draw a figure and return a copy of its RGBA buffer."""
+    canvas = cast(FigureCanvasAgg, fig.canvas)
+    canvas.draw()
+    return np.array(canvas.buffer_rgba())
+
+
+def quantize_frame(frame: np.ndarray) -> PILImage.Image:
+    # same conversion as the one applied by PIL when saving an RGB image as a GIF
+    image = PILImage.fromarray(frame).convert('RGB')
+    return image.convert('P', palette=PILImage.Palette.ADAPTIVE)
+
+
+def frames_to_gif(frames: Iterable[np.ndarray], gif_duration: float, fps: int) -> Image:
+    # `executor.map()` iterates over `frames` in the calling thread, so if `frames` is a
+    # generator, each frame is quantized in the background while the next ones are drawn
+    # (one worker is enough, as drawing a frame takes longer than quantizing it)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        pil_frames = list(executor.map(quantize_frame, frames))
+
+    # duration per frame in ms, rescaled to account for eventual duplicate frames
+    nframes = int(gif_duration * fps)
+    duration = int(1000 / fps * nframes / len(pil_frames))
+
+    # create a BytesIO object to save the GIF in memory
+    gif_buffer = BytesIO()
+    pil_frames[0].save(
+        gif_buffer,
+        format='GIF',
+        save_all=True,
+        append_images=pil_frames[1:],
+        duration=duration,
+        loop=0,
+    )
+
+    return Image(data=gif_buffer.getvalue(), format='gif')
+
+
 T = TypeVar('T')
 P = ParamSpec('P')
 
@@ -380,32 +437,15 @@ def gifit(
         nframes = int(gif_duration * fps)
         indices = gif_indices(len(items), nframes)
 
-        frames = []
-        for idx in tqdm(indices):
-            plt.close()
-            plot_function(items[idx], *args, **kwargs)  # plot frame
-            canvas = cast(FigureCanvasAgg, plt.gcf().canvas)
-            canvas.draw()  # ensure the figure is drawn
-            frame = np.array(canvas.buffer_rgba())  # capture the RGBA buffer
-            frames.append(frame)
+        def draw_frames() -> Iterator[np.ndarray]:
+            for idx in tqdm(indices):
+                plt.close()
+                plot_function(items[idx], *args, **kwargs)  # plot frame
+                yield capture_frame(plt.gcf())
 
+        gif = frames_to_gif(draw_frames(), gif_duration, fps)
         plt.close()
-
-        # create a BytesIO object to save the GIF in memory
-        gif_buffer = BytesIO()
-        # duration per frame in ms, rescaled to account for eventual duplicate frames
-        duration = int(1000 / fps * nframes / len(indices))
-        pil_frames = [PILImage.fromarray(frame).convert('RGB') for frame in frames]
-        pil_frames[0].save(
-            gif_buffer,
-            format='GIF',
-            save_all=True,
-            append_images=pil_frames[1:],
-            duration=duration,
-            loop=0,
-        )
-
-        return Image(data=gif_buffer.getvalue(), format='gif')
+        return gif
 
     # a `ParamSpec` cannot be extended with keyword-only arguments, so the return type
     # leaves out `gif_duration` and `fps`

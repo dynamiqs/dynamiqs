@@ -78,6 +78,17 @@ def test_rho0_selects_steady_state(rho0, expected):
     assert jnp.allclose(result.state.to_jax(), expected.to_jax(), atol=1e-5)
 
 
+@pytest.mark.run(order=TEST_LONG)
+def test_composite_rho0():
+    # two damped modes relax to the vacuum
+    a, b = dq.destroy(2, 3, layout=dq.dense, composite=True)
+    rho0 = dq.tensor(dq.fock_dm(2, 1), dq.fock_dm(3, 0), composite=True)
+    H = a.dag() @ a + b.dag() @ b
+    result = dq.steadystate(H, [a, b], method=TimeEvolution(rho0))
+    vacuum = dq.fock_dm((2, 3), (0, 0))
+    assert jnp.allclose(result.state.to_jax(), vacuum.to_jax(), atol=1e-3)
+
+
 @pytest.mark.run(order=TEST_INSTANT)
 @pytest.mark.parametrize(
     ('H', 'jump_ops', 'error', 'match'),

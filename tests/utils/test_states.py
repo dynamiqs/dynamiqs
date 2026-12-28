@@ -136,6 +136,17 @@ def test_thermal_dm():
 
 
 @pytest.mark.run(order=TEST_INSTANT)
+@pytest.mark.parametrize(('dim', 'nth'), [(40, 1), (40, 2), (200, 10.0)])
+def test_thermal_dm_large_dim(dim, nth):
+    populations = jnp.diagonal(dq.thermal_dm(dim, nth).to_jax()).real
+
+    # geometric distribution, truncated and normalized
+    ratio = nth / (1 + nth)
+    expected = (1 - ratio) * ratio ** np.arange(dim) / (1 - ratio**dim)
+    assert jnp.allclose(populations, expected, rtol=1e-4, atol=1e-7)
+
+
+@pytest.mark.run(order=TEST_INSTANT)
 def test_ground():
     # check that no error is raised while tracing the function
     jax.jit(dq.ground).trace()

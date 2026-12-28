@@ -4,3 +4,13 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+  # diffrax is pinned in pyproject.toml: open a pull request for each new release, so
+  # that the CI tests it
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    allow:
+      - dependency-name: "diffrax"
+    # keeps the pin exact: the default may widen it, as dynamiqs is a library
+    versioning-strategy: "increase"
