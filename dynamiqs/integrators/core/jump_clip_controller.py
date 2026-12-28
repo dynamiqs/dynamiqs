@@ -3,19 +3,18 @@
 1. **Steps after a jump time move with it** (diffrax issue #772, fixed by diffrax pull
    request #773). Without this, derivatives with respect to close jump times are wrong
    by orders of magnitude. See `_drop_step_tangent`.
-   To remove: once Diffrax fixes it, the strict xfail
-   `test_derivative_wrt_close_jump_times[diffrax]` passes and fails the test suite.
-   Raise the `diffrax` lower bound in `pyproject.toml` to that release, then remove
-   `_drop_step_tangent`.
+   To remove: once Diffrax fixes it, move the `diffrax` pin in `pyproject.toml` to
+   that release. The strict xfail `test_derivative_wrt_close_jump_times[diffrax]`
+   then passes and fails the test suite: remove `_drop_step_tangent`.
 
 2. **The next jump time is found without a loop** (diffrax issue #776, fixed by diffrax
    pull request #777). Diffrax searches it with two `while_loop`s. On GPU, each loop
    iteration copies its condition to the host. `JumpClipController` counts the jump
    times before `t` instead, in one reduction. To do so, it swaps Diffrax's private
    `_find_idx_with_hint` while `adapt_step_size` is traced.
-   To remove: once Diffrax has no loops, the strict xfail
-   `test_diffrax_search_is_loop_free` passes and fails the test suite. Raise the
-   `diffrax` lower bound, then remove the swap (`_clip`, `_find_idx_by_counting`,
+   To remove: once Diffrax has no loops, move the `diffrax` pin to that release. The
+   strict xfail `test_diffrax_search_is_loop_free` then passes and fails the test
+   suite: remove the swap (`_clip`, `_find_idx_by_counting`,
    `private_search_available` and their tests).
 
 3. **A step that stops just short of a jump time ends where the clip would end it**
@@ -23,9 +22,9 @@
    With equally spaced jump times and a constant step, a proposed step can end a few
    rounding errors before the next jump time. Diffrax leaves it alone. The next step
    is then a sliver, and the step size regrows from it. See `_snap_to_jump`.
-   To remove: once Diffrax does it, the strict xfail
-   `test_no_sliver_step_before_jump[diffrax]` passes and fails the test suite. Raise
-   the `diffrax` lower bound, then remove `_snap_to_jump`.
+   To remove: once Diffrax does it, move the `diffrax` pin to that release. The
+   strict xfail `test_no_sliver_step_before_jump[diffrax]` then passes and fails the
+   test suite: remove `_snap_to_jump`.
 
 Once all three are removed, use `dx.ClipStepSizeController` in `diffrax_integrator.py`
 and delete this module and its tests.

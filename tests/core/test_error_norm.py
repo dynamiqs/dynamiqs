@@ -13,8 +13,8 @@ from ..order import TEST_SHORT
 diffrax_nan_step = pytest.mark.xfail(
     jax.__version_info__ < (0, 12, 1),
     reason='diffrax#774: a failed implicit step with a complex `y` gives a NaN step '
-    'size; an XPASS means the installed Diffrax fixed it (e.g. diffrax#775): raise '
-    'the `diffrax` lower bound to that release, then remove `error_norm`',
+    'size; an XPASS means the installed Diffrax fixed it (e.g. diffrax#775): move '
+    'the `diffrax` pin to that release and remove `error_norm`',
     raises=AssertionError,
     strict=True,
 )

@@ -92,8 +92,8 @@ def test_step_after_rejected_step_of_few_ulps(ulps):
 diffrax_rejects_steps = pytest.mark.xfail(
     reason="Diffrax's controller never shrinks the step after an accepted step, so "
     'it rejects about one step out of five here; an XPASS means the installed '
-    'Diffrax does it: raise the `diffrax` lower bound to that release, then remove '
-    'the shrink after an accepted step from `_PIDController`',
+    'Diffrax does it: move the `diffrax` pin to that release and remove the shrink '
+    'after an accepted step from `_PIDController`',
     raises=AssertionError,
     strict=True,
 )

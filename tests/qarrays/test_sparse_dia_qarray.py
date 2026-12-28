@@ -8,6 +8,7 @@ import pytest
 from equinox import EquinoxRuntimeError
 
 import dynamiqs as dq
+from dynamiqs import _utils
 from dynamiqs.qarrays.dense_dataarray import DenseDataArray
 from dynamiqs.qarrays.materialized_qarray import MaterializedQArray
 from dynamiqs.qarrays.sparsedia_dataarray import SparseDIADataArray
@@ -18,7 +19,7 @@ from dynamiqs.qarrays.sparsedia_primitives import (
     _passes,
 )
 
-from ..order import TEST_SHORT
+from ..order import TEST_INSTANT, TEST_SHORT
 
 # list of all pairs of operations that are legal
 # i.e. all pairs except 'batch-batch'
@@ -293,6 +294,39 @@ class TestSparseDIAQArray:
         # a shift and its mirror share a pass: run eagerly, the sum is exactly Hermitian
         assert jnp.array_equal(out_dia, out_dia.mT.conj())
 
+    def test_lindbladian_many_shifts_on_gpu(self, monkeypatch):
+        # on GPU the first pass of two is written out with an odd number of elements
+        # when it is large, which has its own batching and differentiation rules: CI
+        # forces that path
+        monkeypatch.setattr(jax, 'default_backend', lambda: 'gpu')
+        monkeypatch.setattr(_utils, 'MIN_SIZE_ODD', 0)
+        sizes = []
+        flatten_odd = _utils.flatten_odd
+
+        def spy(x):
+            out = flatten_odd(x)
+            sizes.append(out.size)
+            return out
+
+        monkeypatch.setattr(_utils, 'flatten_odd', spy)
+        a = dq.destroy(10, layout=dq.dia)
+        L = a + a @ a + a @ a @ a + 0.5 * (a + a @ a + a @ a @ a).dag()
+        H = a.dag() @ a + 0.3 * (a + a.dag())
+        # a complex state and a complex coefficient: a pass written transposed, or a
+        # conjugated tangent, changes the result
+        rho = dq.random.dm(jax.random.key(0), (10,))
+
+        def loss(H, L, x):
+            out = dq.lindbladian(H, [(1 + 0.5j) * x * L], rho)
+            return jnp.sum(jnp.abs(out.to_jax()) ** 2)
+
+        x = jnp.linspace(0.5, 1.5, 3)
+        grads = lambda H, L: jax.vmap(jax.grad(lambda x: loss(H, L, x)))(x)
+        out_dense, out_dia = grads(H.asdense(), L.asdense()), grads(H, L)
+        # under vmap, the pass is padded from the 300 elements of the batch to 301
+        assert 301 in sizes
+        assert _allclose(out_dense, out_dia, rtol=1e-5)
+
     @pytest.mark.parametrize(
         ('sizes', 'expected'),
         [
@@ -398,3 +432,9 @@ class TestSparseDIAQArray:
 
 def _allclose(a, b, rtol=1e-05, atol=1e-08):
     return jnp.allclose(a, b, rtol=rtol, atol=atol)
+
+
+@pytest.mark.run(order=TEST_INSTANT)
+def test_repr_keeps_values_starting_with_zero():
+    x = dq.sparsedia_from_dict({0: [1.5, 2.5, 3.5], 1: [10.0, 0.5]})
+    assert '0.5' in repr(x)

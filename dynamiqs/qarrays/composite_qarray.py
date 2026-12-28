@@ -18,7 +18,7 @@ from jax import Array, Device
 from jaxtyping import ArrayLike, PyTree
 from qutip import Qobj
 
-from .._utils import is_batched_scalar
+from .._utils import is_batched_scalar, obj_type_str
 from .dataarray import (
     IndexType,
     in_last_two_dims,
@@ -35,6 +35,25 @@ __all__ = []
 
 # sparse diagonal offsets of each operator of a term, `None` to find them from data
 _TermOffsets = tuple[tuple[int, ...] | None, ...]
+
+_DEFAULT_COMPOSITE = False
+
+
+def set_global_composite(composite: bool):
+    global _DEFAULT_COMPOSITE  # noqa: PLW0603
+    _DEFAULT_COMPOSITE = composite
+
+
+def get_composite(composite: bool | None = None) -> bool:
+    if composite is None:
+        return _DEFAULT_COMPOSITE
+    elif isinstance(composite, bool):
+        return composite
+    else:
+        raise TypeError(
+            'Argument `composite` must be `True`, `False` or `None`, but has type'
+            f' {obj_type_str(composite)}.'
+        )
 
 
 def _devices(x: PyTree) -> set[Device]:
@@ -1091,7 +1110,8 @@ class CompositeQArray(QArray):
                 or not _batch_broadcastable(self.shape, y.shape)
             ):
                 return self._materialize() & y
-            terms = tuple(term & CompositeTerm((y,)) for term in self.terms)
+            # a coefficient of 1, not 1.0, so that integer factors stay integer
+            terms = tuple(term & CompositeTerm((y,), coeff=1) for term in self.terms)
         else:
             if not _batch_broadcastable(self.shape, y.shape):
                 return self._materialize() & y._materialize()
@@ -1112,7 +1132,7 @@ class CompositeQArray(QArray):
             or not _batch_broadcastable(self.shape, y.shape)
         ):
             return y & self._materialize()
-        terms = tuple(CompositeTerm((y,)) & term for term in self.terms)
+        terms = tuple(CompositeTerm((y,), coeff=1) & term for term in self.terms)
         return replace(self, dims=y.dims + self.dims, terms=terms)
 
     # === Element-wise ===

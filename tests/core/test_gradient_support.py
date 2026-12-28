@@ -9,6 +9,7 @@ from dynamiqs.method import (
     Dopri8,
     Euler,
     EulerMaruyama,
+    Event,
     Kvaerno3,
     Kvaerno5,
     LowRank,
@@ -52,6 +53,12 @@ def test_higher_order_unsupported(method):
         ' `HigherOrder`',
     ):
         method.assert_supports_gradient(HigherOrder())
+
+
+@pytest.mark.run(order=TEST_INSTANT)
+def test_event_rejects_forward():
+    with pytest.raises(ValueError, match='does not support gradient `Forward`'):
+        Event(dtmax=1e-2).assert_supports_gradient(Forward())
 
 
 @pytest.mark.run(order=TEST_LONG)
