@@ -270,6 +270,21 @@ class TestCallableTimeQArray:
         t_inside = 1.0
         assert_equal(x_shifted_twice(t_inside), x_shifted_direct(t_inside))
 
+    def test_batched_vmap_operations(self):
+        # operations on a batched timecallable under vmap must act on the
+        # single batch element, not on the whole batch
+        w = jnp.arange(1.0, 4.0)
+        sigmay = asqarray(jnp.array([[0, -1j], [1j, 0]]))
+        x = timecallable(lambda t: jnp.cos(w * t)[:, None, None] * sigmay)
+        assert x.shape == (3, 2, 2)
+
+        for op in [lambda x: 2 * x, lambda x: x.conj(), lambda x: x + x]:
+            out = jax.vmap(lambda x, op=op: op(x)(0.3).to_jax(), in_axes=(x.in_axes,))(
+                x
+            )
+            assert out.shape == (3, 2, 2)
+            assert_equal(out, op(x)(0.3))
+
 
 @pytest.mark.run(order=TEST_SHORT)
 class TestPWCTimeQArray:
