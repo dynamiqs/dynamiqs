@@ -1,8 +1,10 @@
 import jax
+import jax.numpy as jnp
 import pytest
 
+import dynamiqs as dq
 from dynamiqs.gradient import BackwardCheckpointed, Direct, Forward
-from dynamiqs.method import Kvaerno5, Tsit5
+from dynamiqs.method import Expm, Kvaerno5, Tsit5
 
 from ..integrator_tester import GRADIENT_MAX_STEPS, IntegratorTester
 from ..order import TEST_LONG
@@ -68,3 +70,37 @@ class TestMESolveAdaptiveGPUPaths(IntegratorTester):
 
     def test_correctness_no_jump_ops(self):
         self._test_correctness(dia_nojump_cavity, Tsit5())
+
+
+explicit_steps_overflow = pytest.mark.xfail(
+    reason='explicit steps outside of the stability region amplify the cotangent of '
+    'the empty fast components of the state until it overflows; an XPASS means the '
+    'steps are now stable for the backward pass: remove the section "NaN gradients in '
+    'reverse mode" of the documentation and the warnings of `dq.gradient`',
+    raises=AssertionError,
+    strict=True,
+)
+
+
+@pytest.mark.run(order=TEST_LONG)
+@pytest.mark.parametrize(
+    'method',
+    [pytest.param(Tsit5(), marks=explicit_steps_overflow), Expm()],
+    ids=['explicit', 'expm'],
+)
+def test_reverse_mode_empty_fast_components(method):
+    # Kerr oscillator starting in (|0> + |1>) / sqrt(2): Tsit5 only takes 8 steps,
+    # because the higher levels, whose coherences oscillate fast, stay empty
+    n, kappa, delta, t = 16, 0.09, 0.1, 20.0
+    a = dq.destroy(n)
+    psi0 = dq.unit(dq.fock(n, 0) + dq.fock(n, 1))
+
+    def quadrature(delta):
+        H = delta * a.dag() @ a - 0.5 * a.dag() @ a.dag() @ a @ a
+        jump_ops = [jnp.sqrt(kappa) * a]
+        result = dq.mesolve(H, jump_ops, psi0, [0.0, t], method=method)
+        return dq.expect(a, result.final_state).real
+
+    # Re(<a>(t)) = cos(delta t) exp(-kappa t / 2) / 2
+    expected = -0.5 * t * jnp.sin(delta * t) * jnp.exp(-0.5 * kappa * t)
+    assert jnp.allclose(jax.grad(quadrature)(delta), expected, rtol=1e-3)

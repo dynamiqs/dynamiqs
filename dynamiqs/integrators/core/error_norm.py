@@ -12,11 +12,11 @@ and retried with a smaller step, as for a real state. Otherwise it returns Diffr
 norm unchanged. The root finder of the implicit methods (`VeryChord`) uses this norm
 too, and treats `inf` like NaN: as diverged.
 
-To remove: once Diffrax fixes the division (e.g. diffrax pull request #775), the strict
-xfail `test_error_norm.py::test_complex_failed_step_is_rejected[diffrax]` passes and
-fails the test suite on JAX before 0.12.1. Raise the `diffrax` lower bound in
-`pyproject.toml` to that release, then remove `error_norm`. It can also be removed once
-the `jax` lower bound is at least 0.12.1.
+To remove: once Diffrax fixes the division (e.g. diffrax pull request #775), move the
+`diffrax` pin in `pyproject.toml` to that release. On JAX before 0.12.1, the strict
+xfail `test_error_norm.py::test_complex_failed_step_is_rejected[diffrax]` then passes
+and fails the test suite: remove `error_norm`. It can also be removed once the `jax`
+lower bound is at least 0.12.1.
 """
 
 from __future__ import annotations
