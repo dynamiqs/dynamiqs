@@ -13,7 +13,7 @@ from jaxtyping import ArrayLike, DTypeLike
 from qutip import Qobj
 
 from .dense_dataarray import DenseDataArray, array_to_qobj_list
-from .layout import Layout, dense
+from .layout import Layout, dense, dia
 from .materialized_qarray import MaterializedQArray
 from .qarray import (
     QArray,
@@ -111,7 +111,11 @@ def asqarray(
     """
     # stack a sequence of sparse qarrays without converting them to dense first,
     # unless it cannot be stacked or `dims`/`offsets` ask for a different result
-    if isinstance(x, (list, tuple)) and len(x) > 0 and all(map(_is_sparsedia, x)):
+    if (
+        isinstance(x, (list, tuple))
+        and len(x) > 0
+        and all(isinstance(q, QArray) and q.layout is dia for q in x)
+    ):
         qarrays = cast(Sequence[QArray], x)
         dims0, shape0 = qarrays[0].dims, qarrays[0].shape
         if (
@@ -137,11 +141,8 @@ def asqarray(
 
 
 def _asdense(x: QArrayLike, dims: tuple[int, ...] | None) -> QArray:
-    if isinstance(x, MaterializedQArray):
-        if isinstance(x.data, DenseDataArray):
-            return x
-        else:
-            return x.asdense()
+    if isinstance(x, QArray):
+        return x if x.layout is dense else x.asdense()
 
     xdims = get_dims(x)
     x = to_jax(x)
@@ -154,15 +155,13 @@ def _assparsedia(
 ) -> QArray:
     # TODO: improve this by directly extracting the diags and offsets in case
     # the Qobj is already in sparse DIA format (only for QuTiP 5)
-    if isinstance(x, MaterializedQArray):
-        if isinstance(x.data, SparseDIADataArray):
+    if isinstance(x, QArray):
+        if x.layout is dia:
             return x
-        # convert dense to sparse
-        xdims = x.dims
-        x_jax = x.to_jax()
-        dims = init_dims(xdims, dims, x_jax.shape)
-        offsets, diags = array_to_sparsedia(x_jax, offsets)
-        return MaterializedQArray(dims, False, SparseDIADataArray(offsets, diags))
+        if isinstance(x, MaterializedQArray):
+            return x.assparsedia(offsets=offsets)
+        if offsets is None:
+            return x.assparsedia()
 
     xdims = get_dims(x)
     x = to_jax(x)
@@ -469,15 +468,14 @@ def _check_concatenate_input(
 ) -> tuple[list[MaterializedQArray], tuple[int, ...], bool, int]:
     if len(qarrays) == 0:
         raise ValueError('Argument `qarrays` must contain at least one element.')
-    if not all(isinstance(q, MaterializedQArray) for q in qarrays):
+    if not all(isinstance(q, QArray) for q in qarrays):
         raise ValueError(
             'Argument `qarrays` must contain only elements of type `QArray`.'
         )
 
-    materialized_qarrays = cast(list[MaterializedQArray], qarrays)
-    dims = materialized_qarrays[0].dims
-    vectorized = materialized_qarrays[0].vectorized
-    ndim = materialized_qarrays[0].ndim
+    dims = qarrays[0].dims
+    vectorized = getattr(qarrays[0], 'vectorized', False)
+    ndim = qarrays[0].ndim
     if not -ndim <= axis < ndim:
         raise ValueError(f'axis {axis} is out of bounds for array of dimension {ndim}')
     axis = axis % ndim
@@ -487,26 +485,28 @@ def _check_concatenate_input(
             'final two dimensions are matrix dimensions.'
         )
 
-    if not all(q.dims == dims for q in materialized_qarrays):
+    if not all(q.dims == dims for q in qarrays):
         raise ValueError(
             'Argument `qarrays` must contain elements with identical `dims` attribute.'
         )
-    if not all(q.ndim == ndim for q in materialized_qarrays):
+    if not all(q.ndim == ndim for q in qarrays):
         raise ValueError(
             'Argument `qarrays` must contain elements with the same number of '
             'batching dimensions.'
         )
-    if not all(q.shape[-2:] == materialized_qarrays[0].shape[-2:] for q in qarrays):
+    if not all(q.shape[-2:] == qarrays[0].shape[-2:] for q in qarrays):
         raise ValueError(
             'Argument `qarrays` must contain elements with identical final two '
             'dimensions.'
         )
-    if not all(q.vectorized == vectorized for q in materialized_qarrays):
+    if not all(getattr(q, 'vectorized', False) == vectorized for q in qarrays):
         raise ValueError(
             'Argument `qarrays` must contain elements with identical `vectorized` '
             'attribute.'
         )
 
+    # composite qarrays are concatenated as full matrices, since their terms differ
+    materialized_qarrays = [q._materialize() for q in qarrays]
     return materialized_qarrays, dims, vectorized, axis
 
 

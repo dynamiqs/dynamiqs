@@ -341,6 +341,26 @@ def test_concatenate_rejects_incompatible_batch_ndim():
 
 
 @pytest.mark.run(order=TEST_INSTANT)
+@pytest.mark.parametrize('layout', [dq.dense, dq.dia])
+def test_concatenate_composite(layout):
+    theta = jnp.array([0.0, 1.0])
+    A = dq.tensor(
+        dq.asqarray(dq.rz(theta), layout=layout),
+        dq.asqarray(dq.ry(theta), layout=layout),
+        composite=True,
+    )
+    B = A + dq.tensor(
+        dq.sigmax(layout=layout), dq.sigmaz(layout=layout), composite=True
+    )
+
+    result = dq.concatenate([A, B], axis=0)
+
+    assert result.layout is layout
+    assert result.dims == A.dims
+    assert jnp.allclose(result.to_jax(), jnp.concatenate([A.to_jax(), B.to_jax()]))
+
+
+@pytest.mark.run(order=TEST_INSTANT)
 def test_concatenate_rejects_mismatched_vectorized_metadata():
     x_data = jnp.arange(2 * 4 * 4, dtype=jnp.float32).reshape(2, 4, 4)
     x = dq.vectorize(dq.asqarray(x_data, dims=(2, 2)))

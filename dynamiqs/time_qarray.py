@@ -814,7 +814,7 @@ class CallableTimeQArray(TimeQArray):
 
     @property
     def vectorized(self) -> bool:
-        return jax.eval_shape(self.f, 0.0).vectorized
+        return getattr(jax.eval_shape(self.f, 0.0), 'vectorized', False)
 
     @property
     def layout(self) -> Layout:
@@ -909,7 +909,7 @@ class SummedTimeQArray(TimeQArray):
 
     @property
     def vectorized(self) -> bool:
-        return jax.eval_shape(self.__call__, 0.0).vectorized
+        return getattr(jax.eval_shape(self.__call__, 0.0), 'vectorized', False)
 
     @property
     def layout(self) -> Layout:

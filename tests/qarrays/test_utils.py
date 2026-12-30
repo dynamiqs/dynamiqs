@@ -1,9 +1,11 @@
+import jax
 import jax.numpy as jnp
 import jax.random as jr
 import pytest
 import qutip as qt
 
 import dynamiqs as dq
+from dynamiqs.qarrays.composite_qarray import CompositeQArray
 from dynamiqs.qarrays.qarray import get_dims, to_jax, to_numpy
 
 from ..order import TEST_INSTANT
@@ -132,6 +134,40 @@ def test_stack_keeps_vectorized(layout):
     a = dq.destroy(3, layout=layout)
     L = dq.slindbladian(a, [a])
     assert dq.stack([L, L]).vectorized
+
+
+@pytest.mark.run(order=TEST_INSTANT)
+def test_asqarray_composite():
+    x_dia = dq.tensor(
+        dq.sigmaz(layout=dq.dia), dq.sigmaz(layout=dq.dia), composite=True
+    )
+    x_dense = x_dia.asdense()
+
+    # already-sparse composite stays composite and works under jax.jit
+    res_dia = jax.jit(lambda a: dq.asqarray(a, layout=dq.dia))(x_dia)
+    assert type(res_dia) is CompositeQArray
+    assert res_dia.layout is dq.dia
+    assert jnp.array_equal(res_dia.to_jax(), x_dia.to_jax())
+
+    # layout conversion on a single composite preserves composite structure
+    assert type(dq.asqarray(x_dense, layout=dq.dense)) is CompositeQArray
+    assert type(dq.asqarray(x_dia, layout=dq.dense)) is CompositeQArray
+    assert dq.asqarray(x_dia, layout=dq.dense).layout is dq.dense
+    assert type(dq.asqarray(x_dense, layout=dq.dia)) is CompositeQArray
+    assert dq.asqarray(x_dense, layout=dq.dia).layout is dq.dia
+
+    # explicit full-matrix offsets materialize and honor offsets
+    res_off = dq.asqarray(x_dense, layout=dq.dia, offsets=(0, 1))
+    assert res_off.layout is dq.dia
+    assert res_off.data.offsets == (0, 1)
+
+    # sequence of sparse composites stacks in sparse DIA layout, matching full matrices
+    stacked = dq.asqarray([x_dia, x_dia])
+    assert stacked.layout is dq.dia
+    assert jnp.array_equal(
+        stacked.to_jax(), jnp.stack([x_dia.to_jax(), x_dia.to_jax()])
+    )
+    assert dq.asqarray([x_dia, x_dense]).layout is dq.dense
 
 
 @pytest.mark.run(order=TEST_INSTANT)
