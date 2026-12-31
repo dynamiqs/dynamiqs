@@ -4,7 +4,7 @@ import jax
 import jax.numpy as jnp
 import pytest
 
-from dynamiqs import QArray, asqarray, destroy, dia
+from dynamiqs import QArray, asqarray, dense, destroy, dia, sigmax, sigmay, tensor
 from dynamiqs.time_qarray import (
     CallableTimeQArray,
     ConstantTimeQArray,
@@ -715,3 +715,17 @@ class TestSummedQArray:
         # inside the shifted window only, then the original window only
         assert_equal(x_clipped_shifted(1.5), x_clipped(1.5 - t_shift))
         assert_equal(x_clipped_shifted(0.5), [[0, 0], [0, 0]])
+
+
+@pytest.mark.run(order=TEST_SHORT)
+@pytest.mark.parametrize('layout', [dense, dia])
+def test_composite_timeqarray_repr(layout):
+    H0 = tensor(sigmax(layout=layout), sigmax(layout=layout), composite=True)
+    H1 = tensor(sigmay(layout=layout), sigmay(layout=layout), composite=True)
+    summed = H0 + modulated(jnp.cos, H1)
+    callable_ = timecallable(lambda t: jnp.cos(t) * H0)
+
+    assert not summed.vectorized
+    assert not callable_.vectorized
+    assert 'SummedTimeQArray' in repr(summed)
+    assert 'CallableTimeQArray' in repr(callable_)
