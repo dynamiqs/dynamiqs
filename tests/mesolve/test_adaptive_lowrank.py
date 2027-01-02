@@ -167,3 +167,28 @@ def test_nan_eigh_raises(monkeypatch):
     method = LowRank(rank=2, ode_method=Tsit5(), key=jax.random.PRNGKey(0))
     with pytest.raises(RuntimeError, match='jax-ml/jax#32641'):
         dq.mesolve(H, [dq.destroy(4)], rho0, [0.0, 1.0], method=method)
+
+
+def test_gradient_single_precision():
+    # with the default `perturbation_scale`, see issue #1290
+    def final_photons(kappa, method):
+        a = dq.destroy(12)
+        result = dq.mesolve(
+            0.1 * a.dag() @ a + 0.5 * (a + a.dag()),
+            [jnp.sqrt(kappa) * a],
+            dq.fock(12, 1),
+            jnp.linspace(0, 1, 5),
+            exp_ops=[a.dag() @ a],
+            method=method,
+        )
+        return result.expects[0, -1].real
+
+    dq.set_precision('single')
+    try:
+        grad = jax.grad(final_photons)
+        low_rank = grad(1.0, LowRank(rank=4, key=jax.random.PRNGKey(0)))
+        full = grad(1.0, Tsit5())
+    finally:
+        dq.set_precision('double')
+
+    assert jnp.allclose(low_rank, full, atol=1e-3)

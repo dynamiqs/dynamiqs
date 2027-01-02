@@ -79,7 +79,7 @@ def _qr_cache(A: Array) -> tuple[Array, Array]:
     # We do this explicitly so that AD uses the JVP rule below instead of
     # differentiating through the QR decomposition.
     # CholeskyQR2 needs cond(A) below ~1e8 in double precision, but ~3e3 in single
-    # precision, less than the factors' (1/perturbation_scale = 1e5 at t0 by default)
+    # precision, too close to the factors' (1/perturbation_scale = 1e3 at t0 by default)
     if A.dtype == jnp.complex128:
         q, r = _cholesky_qr2(A)
     else:
@@ -294,6 +294,10 @@ class MESolveLowRankIntegrator(
     def run(self) -> Result:
         # initialize low-rank representation from ket or density matrix input
         eps = self.method.perturbation_scale
+        if eps is None:
+            # The gradient of the linear solve squares the condition number of m, which
+            # is about 1 / eps at t0: single precision needs a larger perturbation.
+            eps = 1e-5 if jax.config.read('jax_enable_x64') else 1e-3
         if self.y0.isket():
             psi0 = self.y0.to_jax()
             m0 = initialize_m0_from_ket(psi0, self.method.rank, eps, self.method.key)
