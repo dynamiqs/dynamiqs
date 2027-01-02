@@ -866,7 +866,8 @@ class LowRank(Method):
         perturbation_scale: Regularization parameter for the initialization of
             the low-rank factors. This appends random orthonormalized states of
             norm `perturbation_scale` to avoid $m^\dag m$ being singular. Defaults
-            to `1e-5`.
+            to `1e-5` in double precision, and to `1e-3` in single precision, where
+            smaller values can give NaN or wrong gradients.
         key: PRNG key used for random initialization of the low-rank factors.
         is_save_extra_low_rank: If `True`, the `save_extra` function passed to
             [`dq.mesolve()`][dynamiqs.mesolve] receives the low-rank factor $m(t)$ as
@@ -919,7 +920,7 @@ class LowRank(Method):
     rank: int = eqx.field(static=True)
     key: PRNGKeyArray
     linear_solver: LinearSolver = eqx.field(static=True, default=LinearSolver.QR)
-    perturbation_scale: float = eqx.field(static=True, default=1e-5)
+    perturbation_scale: float | None = eqx.field(static=True, default=None)
     is_save_extra_low_rank: bool = eqx.field(static=True, default=False)
 
     SUPPORTED_GRADIENT: ClassVar[_TupleGradient] = _DIFFRAX_ODE_GRADIENTS
@@ -930,7 +931,7 @@ class LowRank(Method):
         rank: int,
         ode_method: Method = Tsit5(),  # noqa: B008
         linear_solver: LinearSolver = LinearSolver.QR,
-        perturbation_scale: float = 1e-5,
+        perturbation_scale: float | None = None,
         *,
         key: PRNGKeyArray,
         is_save_extra_low_rank: bool = False,
@@ -953,15 +954,18 @@ class LowRank(Method):
             )
         self.linear_solver = linear_solver
 
-        try:
-            perturbation_scale = float(perturbation_scale)
-        except (TypeError, ValueError) as exc:
-            raise TypeError('Argument `perturbation_scale` must be a float.') from exc
-        if perturbation_scale < 0.0:
-            raise ValueError(
-                'Argument `perturbation_scale` must be non-negative, but is '
-                f'{perturbation_scale}.'
-            )
+        if perturbation_scale is not None:
+            try:
+                perturbation_scale = float(perturbation_scale)
+            except (TypeError, ValueError) as exc:
+                raise TypeError(
+                    'Argument `perturbation_scale` must be a float.'
+                ) from exc
+            if perturbation_scale < 0.0:
+                raise ValueError(
+                    'Argument `perturbation_scale` must be non-negative, but is '
+                    f'{perturbation_scale}.'
+                )
         self.perturbation_scale = perturbation_scale
 
         self.key = jnp.asarray(key)
